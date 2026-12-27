@@ -2,7 +2,10 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>COUP Online | لعبة الانقلاب أونلاين — ObaiTech</title>
   <meta name="description" content="العب لعبة الخداع والاستنتاج الشهيرة COUP أونلاين مجاناً مع أصدقائك أو ضد الذكاء الاصطناعي، بتصميم عصري وبطاقات نسخة المستقبل. تطوير عُبيّ وتد (Obai Wattad)." />
   <meta name="keywords" content="Coup, لعبة انقلاب, لعبة Coup اونلاين, العاب جماعية, العاب ذكاء وخداع, Obai Wattad, ObaiTech" />
@@ -23,6 +26,7 @@
 
   <link rel="icon" type="image/jpeg" href="assets/cards/modern-contessa.jpg" />
   <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/mobile.css" />
   <!-- PeerJS for Serverless P2P Online Multiplayer -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <!-- Universal Coup Game Engine -->
@@ -44,19 +48,19 @@
     </div>
 
     <div class="nav-actions">
-      <button class="nav-btn accent" id="btn-open-cheatsheet">
+      <button class="nav-btn accent" id="btn-open-cheatsheet" aria-label="جدول الحركات" title="جدول الحركات">
         <span>📋</span>
         <span data-i18n="nav_cheatsheet">جدول الحركات</span>
       </button>
 
-      <button class="nav-btn" id="btn-open-rules">
+      <button class="nav-btn" id="btn-open-rules" aria-label="القوانين" title="القوانين">
         <span>ℹ️</span>
         <span data-i18n="nav_rules">القوانين</span>
       </button>
 
       <!-- Settings Dropdown Button -->
       <div class="settings-dropdown-wrap">
-        <button class="nav-btn" id="btn-toggle-settings" title="الإعدادات والمزيد">
+        <button class="nav-btn" id="btn-toggle-settings" aria-label="الإعدادات" title="الإعدادات والمزيد">
           <span>⚙️</span>
           <span data-i18n="nav_settings">الإعدادات</span>
         </button>
@@ -126,6 +130,8 @@
               id="input-player-name"
               class="form-input"
               maxlength="18"
+              autocomplete="nickname"
+              enterkeyhint="go"
               placeholder="مثال: obai"
             />
           </div>
@@ -137,6 +143,10 @@
               id="input-room-code"
               class="form-input code-input"
               maxlength="6"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              enterkeyhint="go"
               placeholder="AB12CD"
             />
           </div>
@@ -226,7 +236,7 @@
           <div class="turn-headline" id="turn-headline-text">...</div>
 
           <div class="status-bar-right">
-            <div class="latest-log-ticker" id="latest-log-ticker"></div>
+            <div class="latest-log-ticker" id="latest-log-ticker" role="button" tabindex="0" title="اضغط لفتح السجل الكامل"></div>
 
             <button class="secondary-btn compact" id="btn-open-log">
               <span>📜</span>
@@ -273,18 +283,25 @@
 
           <div class="my-cards-row" id="my-cards-container"></div>
 
-          <!-- Floating Emoji Trigger Button -->
-          <div class="emoji-popover-wrap">
-            <button class="emoji-trigger-btn" id="btn-toggle-emojis" title="إرسال تفاعل سريع">
-              😊 <span data-i18n="btn_react">تفاعل</span>
+          <!-- Quick Actions: Privacy Peek & Floating Emoji Trigger -->
+          <div class="my-hand-actions">
+            <button class="emoji-trigger-btn peek-toggle-btn" id="btn-toggle-peek" type="button" title="إخفاء أو إظهار بطاقاتك" aria-pressed="false">
+              <span id="peek-icon">👁️</span>
+              <span class="peek-label" data-i18n="btn_hide_cards">إخفاء</span>
             </button>
-            <div class="emoji-popover" id="emoji-popover">
-              <button class="emoji-btn" data-emoji="😎" data-text="أنا صادق 100%! 😎">😎 صادق</button>
-              <button class="emoji-btn" data-emoji="🤥" data-text="كذاب! أتحداك! 🤥">🤥 كذاب</button>
-              <button class="emoji-btn" data-emoji="🤔" data-text="مشكوك في أمرك 🤔">🤔 أشك</button>
-              <button class="emoji-btn" data-emoji="👑" data-text="أنا الدوق! 👑">👑 الدوق</button>
-              <button class="emoji-btn" data-emoji="🗡️" data-text="انتبه على بطاقاتك! 🗡️">🗡️ اغتيال</button>
-              <button class="emoji-btn" data-emoji="😂" data-text="ههههههه خدعتكم! 😂">😂 ضحك</button>
+
+            <div class="emoji-popover-wrap">
+              <button class="emoji-trigger-btn" id="btn-toggle-emojis" type="button" title="إرسال تفاعل سريع">
+                😊 <span data-i18n="btn_react">تفاعل</span>
+              </button>
+              <div class="emoji-popover" id="emoji-popover">
+                <button class="emoji-btn" data-emoji="😎" data-text="أنا صادق 100%! 😎">😎 صادق</button>
+                <button class="emoji-btn" data-emoji="🤥" data-text="كذاب! أتحداك! 🤥">🤥 كذاب</button>
+                <button class="emoji-btn" data-emoji="🤔" data-text="مشكوك في أمرك 🤔">🤔 أشك</button>
+                <button class="emoji-btn" data-emoji="👑" data-text="أنا الدوق! 👑">👑 الدوق</button>
+                <button class="emoji-btn" data-emoji="🗡️" data-text="انتبه على بطاقاتك! 🗡️">🗡️ اغتيال</button>
+                <button class="emoji-btn" data-emoji="😂" data-text="ههههههه خدعتكم! 😂">😂 ضحك</button>
+              </div>
             </div>
           </div>
         </div>
@@ -337,7 +354,7 @@
         <button class="secondary-btn compact" data-close-modal="modal-cheatsheet">✖</button>
       </div>
 
-      <div style="overflow-x: auto;">
+      <div class="cheatsheet-wrap">
         <table class="cheatsheet-table">
           <thead>
             <tr>
@@ -349,52 +366,52 @@
           </thead>
           <tbody>
             <tr class="cheatsheet-row cs-general">
-              <td>—</td>
-              <td><strong>Income (دخل)</strong></td>
-              <td data-i18n="cs_eff_income">اجمع 1 عملة</td>
-              <td>—</td>
+              <td data-col="influence">—</td>
+              <td data-col="action"><strong>Income (دخل)</strong></td>
+              <td data-col="effect" data-i18n="cs_eff_income">اجمع 1 عملة</td>
+              <td data-col="counter">—</td>
             </tr>
             <tr class="cheatsheet-row cs-general">
-              <td>—</td>
-              <td><strong>Foreign Aid (مساعدة)</strong></td>
-              <td data-i18n="cs_eff_fa">اجمع عملتين</td>
-              <td>—</td>
+              <td data-col="influence">—</td>
+              <td data-col="action"><strong>Foreign Aid (مساعدة)</strong></td>
+              <td data-col="effect" data-i18n="cs_eff_fa">اجمع عملتين</td>
+              <td data-col="counter">—</td>
             </tr>
             <tr class="cheatsheet-row cs-general">
-              <td>—</td>
-              <td><strong>Coup (انقلاب)</strong></td>
-              <td data-i18n="cs_eff_coup">ادفع 7 عملات — إسقاط بطاقة لاعب</td>
-              <td>—</td>
+              <td data-col="influence">—</td>
+              <td data-col="action"><strong>Coup (انقلاب)</strong></td>
+              <td data-col="effect" data-i18n="cs_eff_coup">ادفع 7 عملات — إسقاط بطاقة لاعب</td>
+              <td data-col="counter">—</td>
             </tr>
             <tr class="cheatsheet-row cs-duke">
-              <td>👑 DUKE (الدوق)</td>
-              <td><strong>TAX (ضريبة)</strong></td>
-              <td data-i18n="cs_eff_tax">اجمع 3 عملات</td>
-              <td data-i18n="cs_cnt_duke">يمنع المساعدة الخارجية</td>
+              <td data-col="influence">👑 DUKE (الدوق)</td>
+              <td data-col="action"><strong>TAX (ضريبة)</strong></td>
+              <td data-col="effect" data-i18n="cs_eff_tax">اجمع 3 عملات</td>
+              <td data-col="counter" data-i18n="cs_cnt_duke">يمنع المساعدة الخارجية</td>
             </tr>
             <tr class="cheatsheet-row cs-assassin">
-              <td>🗡️ ASSASSIN (القاتل)</td>
-              <td><strong>ASSASSINATE (اغتيال)</strong></td>
-              <td data-i18n="cs_eff_assassin">ادفع 3 عملات — إسقاط بطاقة لاعب</td>
-              <td>—</td>
+              <td data-col="influence">🗡️ ASSASSIN (القاتل)</td>
+              <td data-col="action"><strong>ASSASSINATE (اغتيال)</strong></td>
+              <td data-col="effect" data-i18n="cs_eff_assassin">ادفع 3 عملات — إسقاط بطاقة لاعب</td>
+              <td data-col="counter">—</td>
             </tr>
             <tr class="cheatsheet-row cs-ambassador">
-              <td>🔄 AMBASSADOR (السفير)</td>
-              <td><strong>EXCHANGE (تبديل)</strong></td>
-              <td data-i18n="cs_eff_ambassador">اسحب بطاقتين وبدّل مع الكومة</td>
-              <td data-i18n="cs_cnt_steal">يمنع السرقة</td>
+              <td data-col="influence">🔄 AMBASSADOR (السفير)</td>
+              <td data-col="action"><strong>EXCHANGE (تبديل)</strong></td>
+              <td data-col="effect" data-i18n="cs_eff_ambassador">اسحب بطاقتين وبدّل مع الكومة</td>
+              <td data-col="counter" data-i18n="cs_cnt_steal">يمنع السرقة</td>
             </tr>
             <tr class="cheatsheet-row cs-captain">
-              <td>⚓ CAPTAIN (القبطان)</td>
-              <td><strong>STEAL (سرقة)</strong></td>
-              <td data-i18n="cs_eff_captain">اسرق عملتين من لاعب آخر</td>
-              <td data-i18n="cs_cnt_steal">يمنع السرقة</td>
+              <td data-col="influence">⚓ CAPTAIN (القبطان)</td>
+              <td data-col="action"><strong>STEAL (سرقة)</strong></td>
+              <td data-col="effect" data-i18n="cs_eff_captain">اسرق عملتين من لاعب آخر</td>
+              <td data-col="counter" data-i18n="cs_cnt_steal">يمنع السرقة</td>
             </tr>
             <tr class="cheatsheet-row cs-contessa">
-              <td>💎 CONTESSA (الكونتيسا)</td>
-              <td>—</td>
-              <td>—</td>
-              <td data-i18n="cs_cnt_contessa">تمنع الاغتيال</td>
+              <td data-col="influence">💎 CONTESSA (الكونتيسا)</td>
+              <td data-col="action">—</td>
+              <td data-col="effect">—</td>
+              <td data-col="counter" data-i18n="cs_cnt_contessa">تمنع الاغتيال</td>
             </tr>
           </tbody>
         </table>

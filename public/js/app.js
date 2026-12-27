@@ -146,6 +146,65 @@
     },
   };
 
+  const ACTION_META = {
+    income: {
+      icon: '💰',
+      ar: 'دخل (+1)',
+      en: 'Income (+1)',
+      shortAr: 'دخل',
+      shortEn: 'Income',
+      claimedRole: null,
+    },
+    foreign_aid: {
+      icon: '🤝',
+      ar: 'مساعدة خارجية (+2)',
+      en: 'Foreign Aid (+2)',
+      shortAr: 'مساعدة',
+      shortEn: 'Foreign Aid',
+      claimedRole: null,
+    },
+    coup: {
+      icon: '⚡',
+      ar: 'انقلاب (-7)',
+      en: 'Coup (-7)',
+      shortAr: 'انقلاب',
+      shortEn: 'Coup',
+      claimedRole: null,
+    },
+    tax: {
+      icon: '👑',
+      ar: 'ضريبة الدوق (+3)',
+      en: 'Duke Tax (+3)',
+      shortAr: 'ضريبة الدوق',
+      shortEn: 'Tax (Duke)',
+      claimedRole: 'duke',
+    },
+    assassinate: {
+      icon: '🗡️',
+      ar: 'اغتيال (-3)',
+      en: 'Assassinate (-3)',
+      shortAr: 'اغتيال',
+      shortEn: 'Assassinate',
+      claimedRole: 'assassin',
+    },
+    steal: {
+      icon: '⚓',
+      ar: 'سرقة القبطان (+2)',
+      en: 'Captain Steal (+2)',
+      shortAr: 'سرقة',
+      shortEn: 'Steal',
+      claimedRole: 'captain',
+    },
+    exchange: {
+      icon: '🔄',
+      ar: 'تبديل السفير',
+      en: 'Ambassador Exchange',
+      shortAr: 'تبديل',
+      shortEn: 'Exchange',
+      claimedRole: 'ambassador',
+    },
+  };
+
   // ================= TRANSLATIONS =================
   const I18N = {
     ar: {
@@ -177,6 +236,8 @@
       coins_word: 'عملات',
       click_card_hint: '💡 اضغط على أي بطاقة لفتح شرحها الكامل',
       btn_react: 'تفاعل',
+      btn_hide_cards: 'إخفاء',
+      btn_show_cards: 'إظهار',
       cs_modal_title: '📋 جدول الحركات والبطاقات (Cheat Sheet)',
       cs_col_influence: 'البطاقة',
       cs_col_action: 'الحركة',
@@ -230,6 +291,8 @@
       coins_word: 'Coins',
       click_card_hint: '💡 Click any card to view its abilities',
       btn_react: 'React',
+      btn_hide_cards: 'Hide',
+      btn_show_cards: 'Show',
       cs_modal_title: '📋 Coup Cheat Sheet',
       cs_col_influence: 'Influence',
       cs_col_action: 'Action',
@@ -319,6 +382,63 @@
   let pendingTargetAction = null;
   let selectedExchangeIndices = [];
   let prevLogTopId = null;
+  let hideMyCards = false;
+  let prevAlertSig = '';
+
+  // Restore saved sound preference
+  sfx.enabled = localStorage.getItem('coup_sound') !== '0';
+
+  function triggerHaptic(pattern) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    } catch (e) {}
+  }
+
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    }
+    fallbackCopy(text);
+    return Promise.resolve();
+  }
+
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    } catch (e) {}
+  }
+
+  function updateSoundLabel() {
+    const iconEl = el('sound-icon');
+    if (!iconEl) return;
+    iconEl.textContent = sfx.enabled
+      ? lang === 'ar'
+        ? 'مفعّل'
+        : 'ON'
+      : lang === 'ar'
+      ? 'صامت'
+      : 'OFF';
+  }
+
+  function updatePeekButtonUI() {
+    const btn = el('btn-toggle-peek');
+    const icon = el('peek-icon');
+    if (!btn || !icon) return;
+    btn.setAttribute('aria-pressed', hideMyCards ? 'true' : 'false');
+    icon.textContent = hideMyCards ? '🙈' : '👁️';
+    const label = btn.querySelector('.peek-label');
+    if (label) {
+      label.textContent = hideMyCards ? I18N[lang].btn_show_cards : I18N[lang].btn_hide_cards;
+    }
+  }
 
   const el = (id) => document.getElementById(id);
 
@@ -333,11 +453,11 @@
         <h3 style="color: ${meta.color};">${meta.icon} ${meta.ar} (${meta.en})</h3>
         <button class="secondary-btn compact" id="btn-close-inspector">✖</button>
       </div>
-      <div style="display: grid; grid-template-columns: 145px 1fr; gap: 1.1rem; align-items: center;">
-        <div class="coup-card role-${role}" style="width: 145px; cursor: default;">
+      <div class="inspector-layout">
+        <div class="coup-card role-${role} inspector-card">
           <img class="coup-card-art" src="${imgSrc}" alt="${meta.en}" />
         </div>
-        <div style="display: flex; flex-direction: column; gap: 0.65rem; font-size: 0.9rem; line-height: 1.55;">
+        <div class="inspector-details">
           <div class="info-card" style="border-inline-start-color: ${meta.color};">
             <strong>⚡ ${lang === 'ar' ? 'الحركة في دورك:' : 'Action:'}</strong>
             <div>${lang === 'ar' ? meta.actionAr : meta.actionEn}</div>
@@ -372,6 +492,8 @@
 
     el('rules-modal-body').innerHTML = RULES_HTML[lang];
     updateCardStyleLabel();
+    updateSoundLabel();
+    updatePeekButtonUI();
     updateHomeTabUI();
     updateConnectionBadge();
     if (roomState) renderRoomState(roomState);
@@ -407,6 +529,13 @@
     document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
     const target = el(screenId);
     if (target) target.classList.add('active');
+    const inGame = screenId === 'screen-game';
+    document.body.classList.toggle('in-game', inGame);
+    if (!inGame && hideMyCards) {
+      hideMyCards = false;
+      updatePeekButtonUI();
+    }
+    window.scrollTo(0, 0);
   }
 
   function showHomeError(msg) {
@@ -472,6 +601,8 @@
 
     const stampHTML = revealed
       ? `<div class="exiled-stamp">${lang === 'ar' ? 'خاسرة' : 'OUT'}</div>`
+      : selectedExchange
+      ? `<div class="exchange-selected-badge">✓</div>`
       : '';
 
     const roleTitle = lang === 'ar' ? `${meta.icon} ${meta.ar}` : `${meta.icon} ${meta.en}`;
@@ -673,28 +804,74 @@
       lang === 'ar' ? 'جاري الاتصال بالغرفة...' : 'Connecting to room...';
 
     if (peer) peer.destroy();
+    let settled = false;
+    const clearJoinPending = () => {
+      if (joinTimeout) {
+        clearTimeout(joinTimeout);
+        joinTimeout = null;
+      }
+      if (submitBtn) submitBtn.disabled = false;
+      updateHomeTabUI();
+    };
+    let joinTimeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try {
+        if (peer) peer.destroy();
+      } catch (e) {}
+      clearJoinPending();
+      showHomeError(
+        lang === 'ar'
+          ? 'انتهت مهلة الاتصال بالغرفة. تأكد من الكود وأن المضيف متصل.'
+          : 'Connection timed out. Check the code and ensure host is online.'
+      );
+    }, 12000);
+
     peer = new window.Peer(undefined, PEER_CONFIG);
     peer.on('open', () => {
       const conn = peer.connect(`coup-online-room-${cleanCode}`, { reliable: true });
       p2pHostConn = conn;
       conn.on('open', () => {
-        if (submitBtn) submitBtn.disabled = false;
-        updateHomeTabUI();
+        if (settled) return;
+        settled = true;
+        clearJoinPending();
         conn.send({ action: 'join', playerId: myPlayerId, payload: { playerName } });
       });
       conn.on('data', (data) => {
         if (data.type === 'room_state') handleIncomingState(data.state);
         else if (data.type === 'player_reaction') showReactionToast(data.payload);
         else if (data.type === 'join_error') {
-          if (submitBtn) submitBtn.disabled = false;
-          updateHomeTabUI();
+          settled = true;
+          clearJoinPending();
           showHomeError(data.error);
+        }
+      });
+      conn.on('error', () => {
+        if (settled) return;
+        settled = true;
+        clearJoinPending();
+        showHomeError(
+          lang === 'ar' ? 'تعذر الاتصال بالمضيف.' : 'Could not connect to host.'
+        );
+      });
+      conn.on('close', () => {
+        if (roomState && roomState.state !== 'GAME_OVER') {
+          showReactionToast({
+            playerName: 'System',
+            playerColor: '#ef4444',
+            emoji: '⚠️',
+            text:
+              lang === 'ar'
+                ? 'انقطع الاتصال بالمضيف!'
+                : 'Disconnected from room host!',
+          });
         }
       });
     });
     peer.on('error', () => {
-      if (submitBtn) submitBtn.disabled = false;
-      updateHomeTabUI();
+      if (settled) return;
+      settled = true;
+      clearJoinPending();
       showHomeError(
         lang === 'ar'
           ? 'لم يتم العثور على الغرفة. تأكد من الكود.'
@@ -774,6 +951,34 @@
         else sfx.card();
       }
     }
+    // Subtle haptics when it's your turn or you need to react / lose a card
+    const currentP = state.players && state.players[state.turnIndex];
+    const isMyTurnNow = state.state === 'TURN_START' && currentP && currentP.id === myPlayerId;
+    const mustLoseNow =
+      state.state === 'AWAITING_LOSE_INFLUENCE' &&
+      state.pendingLoss &&
+      state.pendingLoss.playerId === myPlayerId;
+    const canReactAction =
+      state.state === 'AWAITING_ACTION_REACTION' &&
+      (state.eligibleActionReactors || []).includes(myPlayerId) &&
+      !(state.passedPlayerIds || []).includes(myPlayerId);
+    const canReactBlock =
+      state.state === 'AWAITING_BLOCK_REACTION' &&
+      (state.eligibleBlockReactors || []).includes(myPlayerId) &&
+      !(state.passedPlayerIds || []).includes(myPlayerId);
+
+    let alertSig = '';
+    if (mustLoseNow) alertSig = `loss:${state.turnNumber}:${state.pendingLoss.playerId}`;
+    else if (canReactAction) alertSig = `reactA:${state.turnNumber}:${state.pendingAction && state.pendingAction.type}`;
+    else if (canReactBlock) alertSig = `reactB:${state.turnNumber}:${state.pendingBlock && state.pendingBlock.blockerId}`;
+    else if (isMyTurnNow) alertSig = `turn:${state.turnNumber}`;
+
+    if (alertSig && alertSig !== prevAlertSig) {
+      if (mustLoseNow || canReactAction || canReactBlock) triggerHaptic([22, 40, 22]);
+      else if (isMyTurnNow) triggerHaptic(18);
+    }
+    prevAlertSig = alertSig;
+
     roomState = state;
     renderRoomState(state);
   }
@@ -793,7 +998,11 @@
     el('lobby-player-count').textContent = state.players.length;
     const isHost = state.hostId === myPlayerId;
     el('lobby-host-controls').style.display = isHost ? 'flex' : 'none';
-    el('btn-start-game').disabled = !isHost || state.players.length < 2;
+    const startBtn = el('btn-start-game');
+    startBtn.disabled = !isHost || state.players.length < 2;
+    startBtn.innerHTML = isHost
+      ? `<span>🔥</span><span data-i18n="btn_start_game">${I18N[lang].btn_start_game}</span>`
+      : `<span>⏳</span><span>${lang === 'ar' ? 'بانتظار المضيف لبدء اللعبة...' : 'Waiting for host to start...'}</span>`;
 
     const listEl = el('lobby-players-list');
     listEl.innerHTML = state.players
@@ -900,7 +1109,7 @@
           .join('');
 
         return `
-          <div class="player-seat-card ${isTurn ? 'active-turn' : ''} ${!p.alive ? 'eliminated' : ''} ${canTarget ? 'targetable' : ''}"
+          <div class="player-seat-card ${isMe ? 'is-me-seat' : ''} ${isTurn ? 'active-turn' : ''} ${!p.alive ? 'eliminated' : ''} ${canTarget ? 'targetable' : ''}"
                data-target-player-id="${canTarget ? p.id : ''}"
                style="border-top: 4px solid ${p.color};">
             <div class="seat-header">
@@ -962,23 +1171,37 @@
         state.pendingLoss &&
         state.pendingLoss.playerId === myPlayerId;
 
+      const handBar = document.querySelector('.my-hand-bar');
+      if (handBar) {
+        handBar.classList.toggle('my-turn-active', isMyTurn && state.state === 'TURN_START');
+        handBar.classList.toggle('must-lose-active', mustChooseLoss);
+      }
+
       const myCardsContainer = el('my-cards-container');
       myCardsContainer.innerHTML = me.influences
-        .map((inf, idx) =>
-          buildCardHTML(inf.role, {
+        .map((inf, idx) => {
+          const masked = hideMyCards && !inf.revealed && !mustChooseLoss;
+          return buildCardHTML(masked ? 'hidden' : inf.role, {
             size: 'large',
             revealed: inf.revealed,
             selectableLoss: mustChooseLoss && !inf.revealed,
             cardIndex: idx,
-          })
-        )
+          });
+        })
         .join('');
 
       myCardsContainer.querySelectorAll('.coup-card').forEach((cardEl) => {
         cardEl.addEventListener('click', () => {
           if (mustChooseLoss && cardEl.hasAttribute('data-loss-index')) {
             const idx = parseInt(cardEl.getAttribute('data-loss-index'), 10);
+            triggerHaptic([20, 30, 20]);
             sendGameCommand('choose_loss', { cardIndex: idx });
+            return;
+          }
+          if (hideMyCards && !cardEl.hasAttribute('data-inspect-role')) {
+            hideMyCards = false;
+            updatePeekButtonUI();
+            renderGameBoard(state);
             return;
           }
           const role = cardEl.getAttribute('data-inspect-role');
@@ -1042,21 +1265,64 @@
     if (state.state === 'AWAITING_LOSE_INFLUENCE' && state.pendingLoss) {
       const victim = state.players.find((p) => p.id === state.pendingLoss.playerId);
       const isMe = victim && victim.id === myPlayerId;
-      container.innerHTML = `
-        <div class="reaction-panel" style="border-color: #ef4444;">
-          <div style="font-weight: 900; color: #fca5a5;">
-            💔 ${
-              isMe
-                ? lang === 'ar'
-                  ? 'اضغط على إحدى بطاقاتك بالأسفل للتضحية بها!'
-                  : 'Click one of your cards below to lose it!'
-                : lang === 'ar'
-                ? `بانتظار ${escapeHtml(victim ? victim.name : '')} لاختيار بطاقة...`
-                : `Waiting for ${escapeHtml(victim ? victim.name : '')} to lose a card...`
-            }
+      const reasonText =
+        state.pendingLoss.reason && (lang === 'ar' ? state.pendingLoss.reason.ar : state.pendingLoss.reason.en);
+
+      if (isMe && me) {
+        const choicesHtml = me.influences
+          .map((inf, idx) => {
+            if (inf.revealed) return '';
+            const rMeta = ROLE_META[inf.role] || ROLE_META.duke;
+            const roleLabel = lang === 'ar' ? rMeta.ar : rMeta.en;
+            return `
+              <div class="loss-card-choice">
+                ${buildCardHTML(inf.role, {
+                  size: 'large',
+                  selectableLoss: true,
+                  cardIndex: idx,
+                })}
+                <button class="loss-confirm-btn" type="button" data-loss-btn-index="${idx}">
+                  💔 ${lang === 'ar' ? `خسارة ${roleLabel}` : `Lose ${roleLabel}`}
+                </button>
+              </div>
+            `;
+          })
+          .join('');
+
+        container.innerHTML = `
+          <div class="reaction-panel" style="border-color: #ef4444;">
+            <div style="font-weight: 900; color: #fca5a5;">
+              💔 ${lang === 'ar' ? 'اختر البطاقة التي ستضحي بها' : 'Choose which card to lose'}
+            </div>
+            ${reasonText ? `<div style="font-size: 0.78rem; color: #cbd5e1;">${escapeHtml(reasonText)}</div>` : ''}
+            <div class="loss-picker-grid">${choicesHtml}</div>
           </div>
-        </div>
-      `;
+        `;
+
+        container.querySelectorAll('[data-loss-index], [data-loss-btn-index]').forEach((node) => {
+          node.addEventListener('click', () => {
+            const raw =
+              node.getAttribute('data-loss-btn-index') ?? node.getAttribute('data-loss-index');
+            const idx = parseInt(raw, 10);
+            if (!Number.isNaN(idx)) {
+              triggerHaptic([20, 30, 20]);
+              sendGameCommand('choose_loss', { cardIndex: idx });
+            }
+          });
+        });
+      } else {
+        container.innerHTML = `
+          <div class="reaction-panel" style="border-color: #ef4444;">
+            <div style="font-weight: 900; color: #fca5a5;">
+              💔 ${
+                lang === 'ar'
+                  ? `بانتظار ${escapeHtml(victim ? victim.name : '')} لاختيار بطاقة...`
+                  : `Waiting for ${escapeHtml(victim ? victim.name : '')} to lose a card...`
+              }
+            </div>
+          </div>
+        `;
+      }
       return;
     }
 
@@ -1068,7 +1334,7 @@
         const cardsHtml = options
           .map((role, idx) =>
             buildCardHTML(role, {
-              size: 'large',
+              size: 'exchange-card',
               selectedExchange: selectedExchangeIndices.includes(idx),
               exchangeIndex: idx,
             })
@@ -1080,11 +1346,11 @@
             <div style="font-weight: 900; color: #bef264;">
               🔄 ${
                 lang === 'ar'
-                  ? `تبديل السفير: اختر ${keepCount} بطاقة للاحتفاظ بها (${selectedExchangeIndices.length}/${keepCount})`
+                  ? `تبديل السفير: اختر ${keepCount} للاحتفاظ بها (${selectedExchangeIndices.length}/${keepCount})`
                   : `Select ${keepCount} card(s) to keep (${selectedExchangeIndices.length}/${keepCount})`
               }
             </div>
-            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center;">
+            <div class="exchange-cards-grid">
               ${cardsHtml}
             </div>
             <button class="react-btn pass" id="btn-confirm-exchange" ${
@@ -1105,6 +1371,7 @@
             } else if (keepCount === 1) {
               selectedExchangeIndices = [idx];
             }
+            triggerHaptic(8);
             renderDynamicPrompt(state, me);
           });
         });
@@ -1114,6 +1381,7 @@
           confirmBtn.addEventListener('click', () => {
             const chosen = [...selectedExchangeIndices];
             selectedExchangeIndices = [];
+            triggerHaptic(14);
             sendGameCommand('complete_exchange', { selectedIndices: chosen });
           });
         }
@@ -1136,9 +1404,14 @@
       const actor = state.players.find((p) => p.id === act.actorId);
       const target = act.targetId ? state.players.find((p) => p.id === act.targetId) : null;
       const spec = window.CoupGameEngine.ACTIONS[act.type];
+      const actMeta = ACTION_META[act.type] || { icon: '⚡', ar: act.type, en: act.type };
       const eligibleIds = state.eligibleActionReactors || [];
       const canIReact = me && me.alive && eligibleIds.includes(me.id);
       const haveIPassed = state.passedPlayerIds.includes(myPlayerId);
+      const isTargetedMe = act.targetId === myPlayerId;
+      const myUnrevealedRoles = me
+        ? me.influences.filter((i) => !i.revealed).map((i) => i.role)
+        : [];
 
       const canChallenge = canIReact && spec.challengeable && act.actorId !== myPlayerId;
       const canBlock =
@@ -1150,24 +1423,38 @@
         ? spec.blockableBy
             .map((role) => {
               const rMeta = ROLE_META[role];
+              const hasRole = myUnrevealedRoles.includes(role);
               return `
-                <button class="react-btn block btn-do-block" data-block-role="${role}">
-                  🛡️ ${lang === 'ar' ? `صد بـ ${rMeta.ar}` : `Block (${rMeta.en})`}
+                <button class="react-btn block btn-do-block ${hasRole ? 'has-card' : ''}" data-block-role="${role}">
+                  🛡️ ${lang === 'ar' ? `صد بـ ${rMeta.ar}` : `Block (${rMeta.en})`}${hasRole ? ' ✓' : ''}
                 </button>
               `;
             })
             .join('')
         : '';
 
+      const actionLabel = `${actMeta.icon} ${lang === 'ar' ? actMeta.ar : actMeta.en}`;
+      const progressBadge =
+        eligibleIds.length > 0
+          ? `<span class="reaction-progress-pill">${state.passedPlayerIds.length}/${eligibleIds.length} ${
+              lang === 'ar' ? 'مرروا' : 'passed'
+            }</span>`
+          : '';
+
       container.innerHTML = `
-        <div class="reaction-panel">
-          <div style="font-weight: 900; font-size: 1.02rem; color: #fbbf24;">
-            ⚡ ${
+        <div class="reaction-panel" ${isTargetedMe ? 'style="border-color: #ef4444;"' : ''}>
+          ${
+            isTargetedMe
+              ? `<span class="target-alert-badge">⚠️ ${lang === 'ar' ? 'أنت المستهدف!' : 'You are targeted!'}</span>`
+              : ''
+          }
+          <div style="font-weight: 900; font-size: 1rem; color: #fbbf24;">
+            ${
               lang === 'ar'
-                ? `${escapeHtml(actor ? actor.name : '')} يلعب: ${act.type.toUpperCase()}${
+                ? `${escapeHtml(actor ? actor.name : '')} يلعب ${actionLabel}${
                     target ? ` ضد ${escapeHtml(target.name)}` : ''
                   }`
-                : `${escapeHtml(actor ? actor.name : '')} plays ${act.type.toUpperCase()}${
+                : `${escapeHtml(actor ? actor.name : '')} plays ${actionLabel}${
                     target ? ` on ${escapeHtml(target.name)}` : ''
                   }`
             }
@@ -1191,28 +1478,41 @@
                   ${
                     canChallenge
                       ? `<button class="react-btn challenge" id="btn-challenge-action">
-                           🚨 ${lang === 'ar' ? 'تحدي (كشف الكذبة)!' : 'Challenge Bluff!'}
+                           🚨 ${lang === 'ar' ? 'تحدي (كذاب)!' : 'Challenge!'}
                          </button>`
                       : ''
                   }
                   ${blockButtonsHtml}
                 </div>
+                ${haveIPassed ? progressBadge : ''}
               `
-              : `<div style="font-size: 0.85rem; color: #cbd5e1;">
-                   ⏳ ${lang === 'ar' ? 'بانتظار رد بقية اللاعبين...' : 'Waiting for other players...'}
+              : `<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:center; font-size: 0.84rem; color: #cbd5e1;">
+                   <span>⏳ ${lang === 'ar' ? 'بانتظار رد بقية اللاعبين...' : 'Waiting for other players...'}</span>
+                   ${progressBadge}
                  </div>`
           }
         </div>
       `;
 
       const passBtn = el('btn-pass-reaction');
-      if (passBtn) passBtn.addEventListener('click', () => sendGameCommand('pass_reaction'));
+      if (passBtn) {
+        passBtn.addEventListener('click', () => {
+          triggerHaptic(10);
+          sendGameCommand('pass_reaction');
+        });
+      }
 
       const challBtn = el('btn-challenge-action');
-      if (challBtn) challBtn.addEventListener('click', () => sendGameCommand('declare_challenge'));
+      if (challBtn) {
+        challBtn.addEventListener('click', () => {
+          triggerHaptic(18);
+          sendGameCommand('declare_challenge');
+        });
+      }
 
       container.querySelectorAll('.btn-do-block').forEach((b) => {
         b.addEventListener('click', () => {
+          triggerHaptic(14);
           sendGameCommand('declare_block', { claimedRole: b.getAttribute('data-block-role') });
         });
       });
@@ -1226,6 +1526,12 @@
       const canIReact = me && me.alive && eligibleIds.includes(me.id);
       const haveIPassed = state.passedPlayerIds.includes(myPlayerId);
       const rMeta = ROLE_META[blk.claimedRole];
+      const progressBadge =
+        eligibleIds.length > 0
+          ? `<span class="reaction-progress-pill">${state.passedPlayerIds.length}/${eligibleIds.length} ${
+              lang === 'ar' ? 'مرروا' : 'passed'
+            }</span>`
+          : '';
 
       container.innerHTML = `
         <div class="reaction-panel" style="border-color: #a855f7;">
@@ -1255,20 +1561,55 @@
                     🚨 ${lang === 'ar' ? 'تحدي الصد (كذاب)!' : 'Challenge Block!'}
                   </button>
                 </div>
+                ${haveIPassed ? progressBadge : ''}
               `
-              : `<div style="font-size: 0.85rem; color: #cbd5e1;">
-                   ⏳ ${lang === 'ar' ? 'بانتظار رد اللاعبين...' : 'Waiting for players...'}
+              : `<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:center; font-size: 0.84rem; color: #cbd5e1;">
+                   <span>⏳ ${lang === 'ar' ? 'بانتظار رد اللاعبين...' : 'Waiting for players...'}</span>
+                   ${progressBadge}
                  </div>`
           }
         </div>
       `;
 
       const acceptBtn = el('btn-accept-block');
-      if (acceptBtn) acceptBtn.addEventListener('click', () => sendGameCommand('pass_reaction'));
+      if (acceptBtn) {
+        acceptBtn.addEventListener('click', () => {
+          triggerHaptic(10);
+          sendGameCommand('pass_reaction');
+        });
+      }
 
       const challBlkBtn = el('btn-challenge-block');
-      if (challBlkBtn)
-        challBlkBtn.addEventListener('click', () => sendGameCommand('declare_challenge'));
+      if (challBlkBtn) {
+        challBlkBtn.addEventListener('click', () => {
+          triggerHaptic(18);
+          sendGameCommand('declare_challenge');
+        });
+      }
+      return;
+    }
+
+    // Calm Waiting State when another player is choosing their turn action
+    const currentTurnPlayer = state.players[state.turnIndex];
+    if (state.state === 'TURN_START' && currentTurnPlayer && currentTurnPlayer.id !== myPlayerId) {
+      const latestLog = state.logs && state.logs[0];
+      container.innerHTML = `
+        <div class="waiting-turn-card">
+          <div class="waiting-turn-title">
+            <span class="waiting-pulse-dot"></span>
+            <span>${
+              lang === 'ar'
+                ? `بانتظار ${escapeHtml(currentTurnPlayer.name)} لاختيار حركته...`
+                : `Waiting for ${escapeHtml(currentTurnPlayer.name)}'s move...`
+            }</span>
+          </div>
+          ${
+            latestLog
+              ? `<div class="waiting-turn-sub">${escapeHtml(lang === 'ar' ? latestLog.ar : latestLog.en)}</div>`
+              : ''
+          }
+        </div>
+      `;
       return;
     }
 
@@ -1290,25 +1631,104 @@
     panel.style.display = 'block';
     const coins = me.coins;
     const mustCoup = coins >= 10;
+    const myUnrevealedRoles = me.influences.filter((i) => !i.revealed).map((i) => i.role);
+    const hintBadge = el('target-instruction-badge');
+
+    // Dedicated inline thumb-friendly Target Picker when a targeted action is selected
+    if (pendingTargetAction) {
+      const actMeta = ACTION_META[pendingTargetAction] || {
+        icon: '🎯',
+        ar: pendingTargetAction,
+        en: pendingTargetAction,
+      };
+      const validTargets = state.players.filter(
+        (p) => p.alive && p.id !== myPlayerId && (pendingTargetAction !== 'steal' || p.coins > 0)
+      );
+
+      hintBadge.style.display = 'inline-block';
+      hintBadge.textContent =
+        lang === 'ar' ? 'اختر الهدف بالأسفل أو بالأعلى' : 'Pick a target below or above';
+
+      grid.style.display = 'block';
+      grid.innerHTML = `
+        <div class="target-picker-wrap">
+          <div class="target-picker-title">
+            🎯 ${
+              lang === 'ar'
+                ? `اختر الهدف لـ ${actMeta.icon} ${actMeta.ar}`
+                : `Select target for ${actMeta.icon} ${actMeta.en}`
+            }
+          </div>
+          <div class="target-picker-grid">
+            ${validTargets
+              .map((p) => {
+                const cardsLeft = p.influences.filter((i) => !i.revealed).length;
+                return `
+                  <button class="target-choice-btn" type="button" data-inline-target-id="${p.id}">
+                    <span class="target-choice-name">
+                      <span class="seat-color-bar" style="background: ${p.color}; flex-shrink: 0;"></span>
+                      <span>${escapeHtml(p.name)}</span>
+                    </span>
+                    <span class="target-choice-meta">
+                      <span>🪙 ${p.coins}</span>
+                      <span>🃏 ${cardsLeft}</span>
+                    </span>
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+          <button class="target-cancel-btn" type="button" id="btn-cancel-target">
+            ✖ ${lang === 'ar' ? 'إلغاء والعودة للحركات' : 'Cancel'}
+          </button>
+        </div>
+      `;
+
+      grid.querySelectorAll('[data-inline-target-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-inline-target-id');
+          const act = pendingTargetAction;
+          pendingTargetAction = null;
+          hintBadge.style.display = 'none';
+          triggerHaptic(14);
+          sendGameCommand('declare_action', { actionId: act, targetId });
+        });
+      });
+
+      const cancelBtn = el('btn-cancel-target');
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', () => {
+          pendingTargetAction = null;
+          hintBadge.style.display = 'none';
+          renderGameBoard(state);
+        });
+      }
+      return;
+    }
+
+    hintBadge.style.display = 'none';
+    grid.style.display = '';
 
     const actionItems = [
       {
         id: 'income',
         roleClass: 'role-general',
-        nameAr: 'دخل (Income)',
-        nameEn: 'Income',
+        nameAr: '💰 دخل (Income)',
+        nameEn: '💰 Income',
         badgeAr: '+1 عملة',
         badgeEn: '+1 Coin',
+        claimedRole: null,
         disabled: mustCoup,
         needsTarget: false,
       },
       {
         id: 'foreign_aid',
         roleClass: 'role-general',
-        nameAr: 'مساعدة خارجية',
-        nameEn: 'Foreign Aid',
+        nameAr: '🤝 مساعدة خارجية',
+        nameEn: '🤝 Foreign Aid',
         badgeAr: '+2 عملة',
         badgeEn: '+2 Coins',
+        claimedRole: null,
         disabled: mustCoup,
         needsTarget: false,
       },
@@ -1319,6 +1739,7 @@
         nameEn: '⚡ Coup',
         badgeAr: '-7 عملات',
         badgeEn: '-7 Coins',
+        claimedRole: null,
         disabled: coins < 7,
         needsTarget: true,
       },
@@ -1329,6 +1750,7 @@
         nameEn: '👑 Tax (Duke)',
         badgeAr: '+3 عملات',
         badgeEn: '+3 Coins',
+        claimedRole: 'duke',
         disabled: mustCoup,
         needsTarget: false,
       },
@@ -1339,6 +1761,7 @@
         nameEn: '🗡️ Assassinate',
         badgeAr: '-3 عملات',
         badgeEn: '-3 Coins',
+        claimedRole: 'assassin',
         disabled: mustCoup || coins < 3,
         needsTarget: true,
       },
@@ -1349,6 +1772,7 @@
         nameEn: '⚓ Steal (Captain)',
         badgeAr: 'سرقة 2 🪙',
         badgeEn: 'Steal 2 🪙',
+        claimedRole: 'captain',
         disabled:
           mustCoup || !state.players.some((p) => p.alive && p.id !== myPlayerId && p.coins > 0),
         needsTarget: true,
@@ -1360,36 +1784,60 @@
         nameEn: '🔄 Exchange',
         badgeAr: 'تبديل بطاقتين',
         badgeEn: 'Swap 2 Cards',
+        claimedRole: 'ambassador',
         disabled: mustCoup,
         needsTarget: false,
       },
     ];
 
-    grid.innerHTML = actionItems
-      .map(
-        (item) => `
-        <button class="action-btn ${item.roleClass}"
-                data-action-id="${item.id}"
-                data-needs-target="${item.needsTarget}"
-                ${item.disabled ? 'disabled' : ''}
-                style="${
-                  pendingTargetAction === item.id ? 'border-color: #ef4444; background: rgba(127,29,29,0.45);' : ''
-                }">
-          <span class="action-btn-name">${lang === 'ar' ? item.nameAr : item.nameEn}</span>
-          <span class="action-btn-badge">${lang === 'ar' ? item.badgeAr : item.badgeEn}</span>
-        </button>
-      `
-      )
-      .join('');
+    const mustCoupBanner = mustCoup
+      ? `<div class="must-coup-banner">⚠️ ${
+          lang === 'ar'
+            ? 'لديك 10 عملات أو أكثر — يجب تنفيذ انقلاب (Coup)!'
+            : 'You have 10+ coins — you must launch a Coup!'
+        }</div>`
+      : '';
+
+    grid.innerHTML =
+      mustCoupBanner +
+      actionItems
+        .map((item) => {
+          const hasInHand = item.claimedRole && myUnrevealedRoles.includes(item.claimedRole);
+          const coupReady = item.id === 'coup' && coins >= 7;
+          const classes = [
+            'action-btn',
+            item.roleClass,
+            hasInHand ? 'in-hand-action' : '',
+            coupReady ? 'coup-ready' : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+          const badge = hasInHand
+            ? `<span class="in-hand-pill">✓ ${lang === 'ar' ? 'معك' : 'Have'}</span>`
+            : '';
+          return `
+            <button class="${classes}"
+                    type="button"
+                    data-action-id="${item.id}"
+                    data-needs-target="${item.needsTarget}"
+                    ${item.disabled ? 'disabled' : ''}>
+              ${badge}
+              <span class="action-btn-name">${lang === 'ar' ? item.nameAr : item.nameEn}</span>
+              <span class="action-btn-badge">${lang === 'ar' ? item.badgeAr : item.badgeEn}</span>
+            </button>
+          `;
+        })
+        .join('');
 
     grid.querySelectorAll('.action-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const actionId = btn.getAttribute('data-action-id');
         const needsTarget = btn.getAttribute('data-needs-target') === 'true';
+        triggerHaptic(10);
 
         if (!needsTarget) {
           pendingTargetAction = null;
-          el('target-instruction-badge').style.display = 'none';
+          hintBadge.style.display = 'none';
           sendGameCommand('declare_action', { actionId });
           return;
         }
@@ -1399,16 +1847,12 @@
         );
         if (validTargets.length === 1) {
           pendingTargetAction = null;
-          el('target-instruction-badge').style.display = 'none';
+          hintBadge.style.display = 'none';
           sendGameCommand('declare_action', { actionId, targetId: validTargets[0].id });
           return;
         }
 
         pendingTargetAction = actionId;
-        const badge = el('target-instruction-badge');
-        badge.style.display = 'inline-block';
-        badge.textContent =
-          lang === 'ar' ? '👆 اضغط على اللاعب المستهدف في الأعلى' : '👆 Click a player above to target';
         renderGameBoard(state);
       });
     });
@@ -1499,16 +1943,48 @@
       if (roomState) renderRoomState(roomState);
     });
 
-    // Sound Toggle
+    // Card Privacy Peek Toggle
+    const peekBtn = el('btn-toggle-peek');
+    if (peekBtn) {
+      peekBtn.addEventListener('click', () => {
+        hideMyCards = !hideMyCards;
+        triggerHaptic(8);
+        updatePeekButtonUI();
+        if (roomState && roomState.state !== 'LOBBY') renderGameBoard(roomState);
+      });
+    }
+
+    // Clickable Latest Log Ticker opens full Event Log
+    const logTicker = el('latest-log-ticker');
+    if (logTicker) {
+      logTicker.addEventListener('click', () => el('modal-log').classList.add('open'));
+      logTicker.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          el('modal-log').classList.add('open');
+        }
+      });
+    }
+
+    // Enter-key submit on Home inputs
+    ['input-player-name', 'input-room-code'].forEach((id) => {
+      const inp = el(id);
+      if (inp) {
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            inp.blur();
+            el('btn-submit-room').click();
+          }
+        });
+      }
+    });
+
+    // Sound Toggle (persisted)
     el('btn-toggle-sound').addEventListener('click', () => {
       sfx.enabled = !sfx.enabled;
-      el('sound-icon').textContent = sfx.enabled
-        ? lang === 'ar'
-          ? 'مفعّل'
-          : 'ON'
-        : lang === 'ar'
-        ? 'صامت'
-        : 'OFF';
+      localStorage.setItem('coup_sound', sfx.enabled ? '1' : '0');
+      updateSoundLabel();
       if (sfx.enabled) sfx.coin();
     });
 
@@ -1543,7 +2019,7 @@
           })
           .catch(() => {});
       } else {
-        navigator.clipboard.writeText(shareUrl);
+        copyTextToClipboard(shareUrl);
         showReactionToast({
           playerName: 'ObaiTech',
           playerColor: '#d946ef',
@@ -1639,7 +2115,8 @@
     // Lobby Controls
     el('btn-copy-code').addEventListener('click', () => {
       if (!roomState) return;
-      navigator.clipboard.writeText(roomState.roomCode);
+      copyTextToClipboard(roomState.roomCode);
+      triggerHaptic(10);
       showReactionToast({
         playerName: 'System',
         playerColor: '#10b981',
@@ -1652,7 +2129,8 @@
       if (!roomState) return;
       const baseUrl = window.location.href.split('?')[0].split('#')[0];
       const url = `${baseUrl}?room=${roomState.roomCode}`;
-      navigator.clipboard.writeText(url);
+      copyTextToClipboard(url);
+      triggerHaptic(10);
       showReactionToast({
         playerName: 'System',
         playerColor: '#38bdf8',

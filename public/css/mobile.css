@@ -1,0 +1,615 @@
+/* =====================================================================
+ * COUP Online — Dedicated Mobile & Touch-First Stylesheet
+ * Optimized for 360px–430px portrait phones, iOS Safari & Android Chrome
+ * Works cleanly in both Arabic (RTL) and English (LTR)
+ * ===================================================================== */
+
+@media (max-width: 768px) {
+  /* Hide footer during active game so the table stays clean & app-like */
+  body.in-game .site-footer {
+    display: none;
+  }
+
+  /* Lock active game screen to a single phone viewport (with vh fallback) */
+  body.in-game .app-container {
+    height: calc(100vh - 54px);
+    height: calc(100dvh - 54px);
+    max-width: 100%;
+    padding: 0.45rem 0.5rem;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  body.in-game #screen-game.active {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .clean-table-container {
+    flex: 1;
+    min-height: 0;
+    gap: 0.45rem;
+    overflow: hidden;
+  }
+
+  /* 1. Compact Status & Log Strip */
+  .status-banner {
+    padding: 0.42rem 0.6rem;
+    border-radius: 12px;
+    gap: 0.35rem;
+    flex-shrink: 0;
+  }
+
+  .turn-headline {
+    font-size: 0.88rem;
+    line-height: 1.25;
+  }
+
+  .status-bar-right {
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+  }
+
+  .latest-log-ticker {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    font-size: 0.74rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 8px;
+  }
+
+  #btn-open-log {
+    flex-shrink: 0;
+    padding: 0.28rem 0.55rem;
+    font-size: 0.75rem;
+    min-height: 30px;
+  }
+
+  /* 2. Compact Opponent Row (Hide duplicate self seat on mobile) */
+  .players-row-grid {
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 0.4rem;
+    flex-shrink: 0;
+  }
+
+  .player-seat-card.is-me-seat {
+    display: none;
+  }
+
+  .player-seat-card {
+    padding: 0.38rem 0.45rem;
+    border-radius: 12px;
+    gap: 0.3rem;
+    border-width: 1.5px;
+  }
+
+  .seat-header {
+    gap: 0.25rem;
+  }
+
+  .seat-name-wrap {
+    font-size: 0.76rem;
+    gap: 0.28rem;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .seat-name-wrap > span:nth-child(2) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .seat-color-bar {
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+  }
+
+  .coin-badge {
+    font-size: 0.7rem;
+    padding: 0.1rem 0.38rem;
+    gap: 0.15rem;
+    flex-shrink: 0;
+  }
+
+  .seat-mini-cards {
+    gap: 0.28rem;
+  }
+
+  .coup-card.mini {
+    aspect-ratio: 3 / 3.1;
+    max-height: 54px;
+    border-radius: 7px;
+    border-width: 1.5px;
+  }
+
+  .coup-card.mini .coup-card-pill {
+    font-size: 0.58rem;
+    padding: 0.12rem 0.15rem;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .exiled-stamp {
+    font-size: 0.56rem;
+    padding: 0.08rem 0.28rem;
+  }
+
+  /* 3. Scrollable Center Stage (Always keeps actions/reactions centered & reachable) */
+  .center-stage-area {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.15rem 0;
+  }
+
+  .turn-actions-panel {
+    padding: 0.65rem 0.7rem;
+    border-radius: 14px;
+  }
+
+  .turn-actions-header {
+    font-size: 0.86rem;
+    margin-bottom: 0.5rem;
+    gap: 0.35rem;
+  }
+
+  .target-hint-pill {
+    font-size: 0.72rem;
+    padding: 0.15rem 0.5rem;
+  }
+
+  .actions-clean-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.45rem;
+  }
+
+  .action-btn {
+    min-height: 52px;
+    padding: 0.48rem 0.4rem;
+    border-radius: 11px;
+    gap: 0.15rem;
+  }
+
+  .action-btn.coup-ready,
+  .action-btn[data-action-id="coup"]:not(:disabled) {
+    grid-column: 1 / -1;
+  }
+
+  .action-btn-name {
+    font-size: 0.84rem;
+    line-height: 1.2;
+  }
+
+  .action-btn-badge {
+    font-size: 0.7rem;
+  }
+
+  .target-picker-grid {
+    grid-template-columns: 1fr;
+    gap: 0.42rem;
+  }
+
+  .target-choice-btn {
+    min-height: 48px;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.88rem;
+  }
+
+  .target-cancel-btn {
+    min-height: 42px;
+  }
+
+  /* Reaction & Prompt Panels */
+  .reaction-panel {
+    padding: 0.75rem 0.75rem;
+    border-radius: 14px;
+    gap: 0.55rem;
+  }
+
+  .reaction-buttons-row {
+    width: 100%;
+    gap: 0.45rem;
+  }
+
+  .react-btn {
+    min-height: 46px;
+    flex: 1 1 44%;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.86rem;
+    border-radius: 11px;
+  }
+
+  .exchange-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 112px));
+    gap: 0.55rem;
+    justify-content: center;
+  }
+
+  .coup-card.exchange-card {
+    width: 100%;
+    max-width: 112px;
+  }
+
+  .loss-picker-grid {
+    gap: 0.65rem;
+  }
+
+  .loss-card-choice .coup-card.large {
+    width: 96px;
+  }
+
+  .loss-confirm-btn {
+    min-height: 40px;
+    font-size: 0.78rem;
+    padding: 0.4rem 0.65rem;
+  }
+
+  .waiting-turn-card {
+    padding: 0.75rem 0.85rem;
+  }
+
+  .waiting-turn-title {
+    font-size: 0.88rem;
+  }
+
+  /* 4. Pinned Bottom Hand Dock (Safe-Area Aware) */
+  .my-hand-bar {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    gap: 0.55rem;
+    padding: 0.48rem 0.6rem calc(0.48rem + env(safe-area-inset-bottom));
+    border-radius: 16px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .hand-hint-text {
+    display: none;
+  }
+
+  .my-hand-info {
+    gap: 0.28rem;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .my-Identity-pill {
+    font-size: 0.86rem;
+    gap: 0.35rem;
+  }
+
+  #my-player-tag {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .my-dot {
+    width: 9px;
+    height: 9px;
+    flex-shrink: 0;
+  }
+
+  .my-coins-pill {
+    padding: 0.16rem 0.52rem;
+    font-size: 0.8rem;
+    gap: 0.22rem;
+  }
+
+  .my-cards-row {
+    gap: 0.45rem;
+    flex-shrink: 0;
+  }
+
+  .my-cards-row .coup-card.large {
+    width: 74px;
+    border-radius: 9px;
+    border-width: 1.5px;
+  }
+
+  .my-cards-row .coup-card.large .coup-card-pill {
+    font-size: 0.62rem;
+    padding: 0.16rem 0.2rem;
+  }
+
+  .my-hand-actions {
+    flex-direction: column;
+    gap: 0.32rem;
+    flex-shrink: 0;
+  }
+
+  .emoji-trigger-btn {
+    min-width: 40px;
+    min-height: 36px;
+    padding: 0.3rem 0.48rem;
+    font-size: 0.78rem;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .emoji-trigger-btn [data-i18n],
+  .peek-toggle-btn .peek-label {
+    display: none;
+  }
+
+  .emoji-popover {
+    width: min(210px, calc(100vw - 1.5rem));
+    bottom: calc(100% + 8px);
+    inset-inline-end: 0;
+  }
+
+  /* Move reaction toasts to top on mobile so they never cover cards or buttons */
+  .toast-container {
+    top: 56px;
+    bottom: auto;
+    inset-inline: 0.6rem;
+    align-items: center;
+  }
+
+  .reaction-toast {
+    max-width: 100%;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.82rem;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Single-row crisp phone navbar */
+  .top-navbar {
+    padding: calc(0.45rem + env(safe-area-inset-top)) 0.7rem 0.45rem;
+    min-height: 54px;
+  }
+
+  .coup-ambigram-badge {
+    font-size: 1rem;
+    padding: 0.12rem 0.5rem;
+  }
+
+  .brand-title {
+    font-size: 0.9rem;
+  }
+
+  .nav-actions {
+    gap: 0.35rem;
+  }
+
+  .nav-btn {
+    min-width: 38px;
+    min-height: 38px;
+    padding: 0.35rem 0.5rem;
+    justify-content: center;
+    border-radius: 10px;
+  }
+
+  .nav-btn [data-i18n] {
+    display: none;
+  }
+
+  .settings-menu {
+    width: min(260px, calc(100vw - 1.4rem));
+  }
+
+  /* Prevent iOS Safari auto-zoom on form focus */
+  .form-input {
+    font-size: 16px;
+    padding: 0.75rem 0.85rem;
+  }
+
+  /* Home Screen */
+  .app-container {
+    padding: 0.75rem;
+  }
+
+  .home-center-wrap {
+    min-height: auto;
+    padding: 0.25rem 0 0.75rem;
+  }
+
+  .auth-panel {
+    padding: 1.15rem 1rem;
+    border-radius: 18px;
+  }
+
+  .fan-card {
+    width: 54px;
+    height: 78px;
+    margin: 0 -8px;
+  }
+
+  .home-main-title {
+    font-size: 1.22rem;
+  }
+
+  .home-sub-title {
+    font-size: 0.82rem;
+    margin-bottom: 1rem;
+  }
+
+  .primary-btn,
+  .secondary-btn {
+    min-height: 44px;
+  }
+
+  /* Lobby Screen */
+  .lobby-card {
+    margin: 0.45rem auto;
+    padding: 1rem;
+    border-radius: 18px;
+  }
+
+  .lobby-code-banner {
+    padding: 0.85rem;
+  }
+
+  .room-code-value {
+    font-size: 1.65rem;
+    letter-spacing: 0.16em;
+  }
+
+  .lobby-share-btns .secondary-btn {
+    flex: 1 1 auto;
+    min-height: 42px;
+    font-size: 0.82rem;
+    padding: 0.45rem 0.7rem;
+  }
+
+  .lobby-footer-btns {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .lobby-footer-btns .primary-btn,
+  .lobby-footer-btns .secondary-btn {
+    max-width: none !important;
+    width: 100%;
+  }
+
+  /* Bottom-Sheet Modals on Phones */
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal-box,
+  .modal-box.compact-modal {
+    width: 100%;
+    max-width: 100%;
+    border-radius: 20px 20px 0 0;
+    max-height: 88vh;
+    max-height: 88dvh;
+    padding: 1.1rem 0.95rem calc(1.1rem + env(safe-area-inset-bottom));
+    border-bottom: none;
+    border-inline: none;
+  }
+
+  .modal-header h3 {
+    font-size: 1rem;
+  }
+
+  .inspector-layout {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+    gap: 0.85rem;
+  }
+
+  .inspector-card {
+    width: 120px;
+  }
+
+  .inspector-details {
+    width: 100%;
+    text-align: start;
+  }
+
+  /* Stacked Card Cheat Sheet (Zero Horizontal Scroll) */
+  .cheatsheet-wrap {
+    overflow-x: visible;
+  }
+
+  .cheatsheet-table,
+  .cheatsheet-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .cheatsheet-table thead {
+    display: none;
+  }
+
+  .cheatsheet-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem 0.6rem;
+    border-radius: 12px;
+    padding: 0.65rem 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .cs-general { background: #e2e8f0; color: #0f172a; }
+  .cs-duke { background: #c026d3; color: #fff; }
+  .cs-assassin { background: #1e293b; color: #fff; }
+  .cs-ambassador { background: #84cc16; color: #0f172a; }
+  .cs-captain { background: #0284c7; color: #fff; }
+  .cs-contessa { background: #dc2626; color: #fff; }
+
+  .cheatsheet-row td {
+    display: block;
+    background: transparent !important;
+    padding: 0;
+    text-align: start;
+    font-size: 0.8rem;
+    border-radius: 0 !important;
+  }
+
+  .cheatsheet-row td[data-col="influence"] {
+    font-weight: 900;
+    font-size: 0.85rem;
+  }
+
+  .cheatsheet-row td[data-col="action"] {
+    text-align: end;
+  }
+
+  .cheatsheet-row td[data-col="effect"],
+  .cheatsheet-row td[data-col="counter"] {
+    grid-column: 1 / -1;
+    font-weight: 600;
+    opacity: 0.95;
+  }
+}
+
+/* Extra-Small Phones (iPhone SE, 360px Androids) */
+@media (max-width: 370px) {
+  .my-cards-row .coup-card.large {
+    width: 64px;
+  }
+
+  .my-cards-row .coup-card.large .coup-card-pill {
+    font-size: 0.56rem;
+  }
+
+  .action-btn {
+    min-height: 46px;
+    padding: 0.4rem 0.3rem;
+  }
+
+  .action-btn-name {
+    font-size: 0.78rem;
+  }
+
+  .brand-title {
+    display: none;
+  }
+}
+
+/* Landscape Short Phones */
+@media (max-height: 520px) and (max-width: 920px) {
+  body.in-game .app-container {
+    height: auto;
+    overflow: visible;
+  }
+
+  body.in-game .clean-table-container {
+    overflow: visible;
+  }
+
+  .center-stage-area {
+    overflow-y: visible;
+  }
+}

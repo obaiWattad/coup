@@ -14,6 +14,14 @@
   }
 })(typeof self !== 'undefined' ? self : this, function () {
   const ROLES = ['duke', 'assassin', 'captain', 'ambassador', 'contessa'];
+  const ROLE_NAMES_AR = {
+    duke: 'الدوق',
+    assassin: 'القاتل',
+    captain: 'القبطان',
+    ambassador: 'السفير',
+    contessa: 'الكونتيسا',
+  };
+  const roleAr = (role) => ROLE_NAMES_AR[role] || String(role || '').toUpperCase();
 
   const ACTIONS = {
     income: {
@@ -458,7 +466,7 @@
           this.addLog({
             type: 'block_success',
             en: `🛡️ ${blocker.name}'s block (${this.pendingBlock.claimedRole.toUpperCase()}) succeeded! ${actor.name}'s action is stopped.`,
-            ar: `🛡️ نجح صد ${blocker.name} (${this.pendingBlock.claimedRole.toUpperCase()})! تم إيقاف حركة ${actor.name}.`,
+            ar: `🛡️ نجح صد ${blocker.name} (${roleAr(this.pendingBlock.claimedRole)})! تم إيقاف حركة ${actor.name}.`,
           });
           this.advanceTurn();
           return { ok: true };
@@ -496,7 +504,7 @@
       this.addLog({
         type: 'block',
         en: `🛡️ ${blocker.name} claims ${claimedRole.toUpperCase()} to block ${actor.name}!`,
-        ar: `🛡️ يدّعي ${blocker.name} أنه (${claimedRole.toUpperCase()}) لصد حركة ${actor.name}!`,
+        ar: `🛡️ يدّعي ${blocker.name} أنه (${roleAr(claimedRole)}) لصد حركة ${actor.name}!`,
       });
       return { ok: true };
     }
@@ -542,7 +550,7 @@
         this.addLog({
           type: 'challenge_fail',
           en: `⚡ ${challenger.name} challenged ${claimedPlayer.name}'s ${claimedRole.toUpperCase()}, but ${claimedPlayer.name} really had it! ${claimedPlayer.name} draws a replacement card and ${challenger.name} must lose an influence!`,
-          ar: `⚡ تحدى ${challenger.name} بطاقة (${claimedRole.toUpperCase()}) لدى ${claimedPlayer.name}، لكن ${claimedPlayer.name} كان صادقاً! قام ${claimedPlayer.name} بتبديل بطاقته مع الكومة، ويجب على ${challenger.name} خسارة بطاقة نفوذ!`,
+          ar: `⚡ تحدى ${challenger.name} بطاقة (${roleAr(claimedRole)}) لدى ${claimedPlayer.name}، لكن ${claimedPlayer.name} كان صادقاً! قام ${claimedPlayer.name} بتبديل بطاقته مع الكومة، ويجب على ${challenger.name} خسارة بطاقة نفوذ!`,
         });
 
         this.promptLoseInfluence(
@@ -550,7 +558,7 @@
           context === 'ACTION' ? 'EXECUTE_ACTION' : 'END_TURN',
           {
             en: `Lost challenge against ${claimedPlayer.name}'s ${claimedRole.toUpperCase()}`,
-            ar: `خسارة التحدي ضد ${claimedPlayer.name} (${claimedRole.toUpperCase()})`,
+            ar: `خسارة التحدي ضد ${claimedPlayer.name} (${roleAr(claimedRole)})`,
           }
         );
         return { ok: true };
@@ -559,7 +567,7 @@
         this.addLog({
           type: 'challenge_win',
           en: `🚨 BLUFF CAUGHT! ${challenger.name} challenged ${claimedPlayer.name}'s ${claimedRole.toUpperCase()} and caught them bluffing! ${claimedPlayer.name} must lose an influence!`,
-          ar: `🚨 كشف الكذبة! تحدى ${challenger.name} ادعاء ${claimedPlayer.name} (${claimedRole.toUpperCase()}) وكشف خداعه! يجب على ${claimedPlayer.name} خسارة بطاقة نفوذ!`,
+          ar: `🚨 كشف الكذبة! تحدى ${challenger.name} ادعاء ${claimedPlayer.name} (${roleAr(claimedRole)}) وكشف خداعه! يجب على ${claimedPlayer.name} خسارة بطاقة نفوذ!`,
         });
 
         // If Assassinate was bluffed and caught on challenge, refund the 3 coins per official rules
@@ -572,7 +580,7 @@
           context === 'ACTION' ? 'END_TURN' : 'EXECUTE_ACTION',
           {
             en: `Caught bluffing ${claimedRole.toUpperCase()} by ${challenger.name}`,
-            ar: `انكشف خداعه ببطاقة (${claimedRole.toUpperCase()}) بواسطة ${challenger.name}`,
+            ar: `انكشف خداعه ببطاقة (${roleAr(claimedRole)}) بواسطة ${challenger.name}`,
           }
         );
         return { ok: true };
@@ -600,7 +608,7 @@
         this.addLog({
           type: 'loss',
           en: `💔 ${player.name} revealed and lost ${lostRole.toUpperCase()} (${reason.en}).`,
-          ar: `💔 كشف ${player.name} وخسر بطاقة ${lostRole.toUpperCase()} (${reason.ar}).`,
+          ar: `💔 كشف ${player.name} وخسر بطاقة ${roleAr(lostRole)} (${reason.ar}).`,
         });
         if (this.checkAliveStatus(player)) {
           return { ok: true };
@@ -638,7 +646,7 @@
       this.addLog({
         type: 'loss',
         en: `💔 ${player.name} revealed and lost ${card.role.toUpperCase()} (${reason.en}).`,
-        ar: `💔 كشف ${player.name} وخسر بطاقة ${card.role.toUpperCase()} (${reason.ar}).`,
+        ar: `💔 كشف ${player.name} وخسر بطاقة ${roleAr(card.role)} (${reason.ar}).`,
       });
 
       if (this.checkAliveStatus(player)) {
