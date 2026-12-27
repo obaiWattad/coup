@@ -685,6 +685,13 @@
     return code;
   }
 
+  function sanitizeRoomCode(raw) {
+    return String(raw || '')
+      .replace(/[^A-Za-z0-9]/g, '')
+      .toUpperCase()
+      .slice(0, 6);
+  }
+
   function updateLobbyHostStatus(status = hostTransportStatus) {
     hostTransportStatus = status;
     const pill = el('lobby-host-status');
@@ -699,8 +706,8 @@
     if (status === 'ready') {
       pill.textContent =
         lang === 'ar'
-          ? '🟢 الغرفة جاهزة — يمكن لأصدقائك الانضمام الآن'
-          : '🟢 Room ready — friends can join now';
+          ? '🟢 الغرفة جاهزة — أبقِ الصفحة مفتوحة لانضمام أصدقائك'
+          : '🟢 Room ready — keep this page open while friends join';
     } else if (status === 'connecting') {
       pill.textContent =
         lang === 'ar'
@@ -863,7 +870,7 @@
     destroyServerlessTransports();
     localRoom = null;
 
-    const cleanCode = roomCode.trim().toUpperCase();
+    const cleanCode = sanitizeRoomCode(roomCode);
     const submitBtn = el('btn-submit-room');
     if (submitBtn) submitBtn.disabled = true;
     el('submit-room-text').textContent =
@@ -901,6 +908,12 @@
           resetSubmitBtn();
         }
         handleIncomingState(state);
+      },
+      onStatus: (status) => {
+        if (!hasJoined && status === 'waiting_host') {
+          el('submit-room-text').textContent =
+            lang === 'ar' ? 'بانتظار رد المضيف...' : 'Waiting for host response...';
+        }
       },
       onReaction: (payload) => showReactionToast(payload),
       onJoinError: (err) => {
@@ -1933,9 +1946,10 @@
 
     const params = new URLSearchParams(window.location.search);
     const urlRoom = params.get('room');
-    if (urlRoom) {
+    const cleanUrlRoom = sanitizeRoomCode(urlRoom);
+    if (cleanUrlRoom) {
       activeTab = 'join';
-      el('input-room-code').value = urlRoom.toUpperCase().slice(0, 6);
+      el('input-room-code').value = cleanUrlRoom;
     } else if (window.location.pathname.includes('/join')) {
       activeTab = 'join';
     }
@@ -1943,14 +1957,19 @@
     if (myPlayerName) el('input-player-name').value = myPlayerName;
     applyLanguage();
 
-    if (urlRoom) {
-      const cleanRoom = urlRoom.toUpperCase().slice(0, 6);
+    if (cleanUrlRoom) {
       el('home-sub-title').textContent =
         lang === 'ar'
-          ? `تمت دعوتك للغرفة ${cleanRoom} — اكتب اسمك واضغط انضمام!`
-          : `You were invited to room ${cleanRoom} — enter your name to join!`;
+          ? `تمت دعوتك للغرفة ${cleanUrlRoom} — اكتب اسمك واضغط انضمام!`
+          : `You were invited to room ${cleanUrlRoom} — enter your name to join!`;
       setTimeout(() => el('input-player-name').focus(), 100);
     }
+
+    // Strip spaces, dashes, or WhatsApp RTL invisible characters automatically
+    el('input-room-code').addEventListener('input', (e) => {
+      const cleaned = sanitizeRoomCode(e.target.value);
+      if (e.target.value !== cleaned) e.target.value = cleaned;
+    });
 
     // Settings Dropdown Toggle
     el('btn-toggle-settings').addEventListener('click', (e) => {
@@ -2123,7 +2142,8 @@
           createP2PRoom(nameVal, false);
         }
       } else {
-        const codeVal = el('input-room-code').value.trim().toUpperCase();
+        const codeVal = sanitizeRoomCode(el('input-room-code').value);
+        el('input-room-code').value = codeVal;
         if (codeVal.length < 4) {
           showHomeError(lang === 'ar' ? 'أدخل كود الغرفة المكون من 6 أحرف' : 'Enter 6-char room code');
           return;

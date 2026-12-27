@@ -1,26 +1,45 @@
 /**
- * COUP Online — Serverless Hybrid Multiplayer Transport
- * Primary: MQTT-over-WSS (works across 4G/5G CGNAT, strict Wi-Fi, and WhatsApp WebViews)
- * Backup:  PeerJS WebRTC (JSON serialization + auto-reconnect)
+ * COUP Online — 4-Channel Serverless Hybrid Multiplayer Transport
+ * Channels running simultaneously on host (first working wins on client):
+ *   1. mqtt0 — wss://broker.emqx.io:8084/mqtt
+ *   2. mqtt1 — wss://broker.hivemq.com:8884/mqtt
+ *   3. mqtt2 — wss://test.mosquitto.org:8081
+ *   4. peer  — PeerJS WebRTC + OpenRelay TURN/TURNS on ports 80 & 443 (JSON + auto-reconnect)
  */
 (function () {
   const BROKERS = [
     'wss://broker.emqx.io:8084/mqtt',
     'wss://broker.hivemq.com:8884/mqtt',
+    'wss://test.mosquitto.org:8081',
   ];
-  const TOPIC_PREFIX = 'coup-obaitech/v2';
+  const TOPIC_PREFIX = 'coup-obaitech/v3';
   const PEER_CONFIG = {
     config: {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' },
         { urls: 'stun:global.stun.twilio.com:3478' },
+        { urls: 'stun:openrelay.metered.ca:80' },
+        {
+          urls: 'turn:openrelay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject',
+        },
+        {
+          urls: 'turn:openrelay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject',
+        },
+        {
+          urls: 'turns:openrelay.metered.ca:443?transport=tcp',
+          username: 'openrelayproject',
+          credential: 'openrelayproject',
+        },
       ],
     },
   };
 
-  function topicFor(code, suffix) {
+  function mqttTopic(code, suffix) {
     return `${TOPIC_PREFIX}/${code}/${suffix}`;
   }
 
@@ -33,6 +52,14 @@
       return JSON.parse(typeof raw === 'string' ? raw : raw.toString());
     } catch (e) {
       return null;
+    }
+  }
+
+  function isForcedPeer() {
+    try {
+      return new URLSearchParams(window.location.search).get('relay') === 'peer';
+    } catch (e) {
+      return false;
     }
   }
 
@@ -51,133 +78,143 @@
     }
   }
 
+  function createDeduper(maxSize = 250) {
+    const seen = new Set();
+    const order = [];
+    return function isDuplicate(id) {
+      if (!id) return false;
+      if (seen.has(id)) return true;
+      seen.add(id);
+      order.push(id);
+      if (order.length > maxSize) {
+        seen.delete(order.shift());
+      }
+      return false;
+    };
+  }
+
   function createHost(roomCode, handlers = {}) {
     const code = String(roomCode || '').trim().toUpperCase();
     const { onMessage = () => {}, onStatus = () => {}, onReconnect = () => {} } = handlers;
 
     let destroyed = false;
-    let activeBrokerIdx = 0;
-    let mqttClient = null;
-    let failoverTimer = null;
-    let mqttReady = false;
-    let peer = null;
+    const mqttClients = {};
+    const readyChannels = new Set();
+    const playerRoutes = new Map(); // playerId -> 'mqtt0' | 'mqtt1' | 'mqtt2' | 'peer'
     const peerConns = new Map();
+    const isDuplicate = createDeduper(250);
 
-    const c2hTopic = topicFor(code, 'c2h');
+    let peer = null;
+    const c2hMqtt = mqttTopic(code, 'c2h');
 
-    function emitStatus(state, info = {}) {
+    function syncStatus() {
       if (destroyed) return;
-      onStatus(state, { brokerIdx: activeBrokerIdx, mqttReady, ...info });
+      if (readyChannels.size > 0) {
+        onStatus('ready', { channels: Array.from(readyChannels) });
+      } else {
+        onStatus('connecting', { channels: [] });
+      }
     }
 
-    function sendPeer(pid, data) {
-      const c = peerConns.get(pid);
-      if (c && c.open) {
-        try {
-          c.send(data);
-        } catch (e) {}
+    function sendViaChannel(channel, playerId, data) {
+      if (destroyed || !playerId) return false;
+      if (channel.startsWith('mqtt')) {
+        const c = mqttClients[channel];
+        if (c && c.connected) {
+          try {
+            c.publish(mqttTopic(code, `h2c/${playerId}`), JSON.stringify(data), { qos: 0 });
+            return true;
+          } catch (e) {}
+        }
+        return false;
       }
+      if (channel === 'peer') {
+        const conn = peerConns.get(playerId);
+        if (conn && conn.open) {
+          try {
+            conn.send(data);
+            return true;
+          } catch (e) {}
+        }
+        return false;
+      }
+      return false;
     }
 
     function sendToPlayer(playerId, data) {
       if (destroyed || !playerId) return;
-      if (mqttClient && mqttClient.connected) {
-        try {
-          mqttClient.publish(topicFor(code, `h2c/${playerId}`), JSON.stringify(data), { qos: 0 });
-        } catch (e) {}
+      const preferred = playerRoutes.get(playerId);
+      if (preferred && sendViaChannel(preferred, playerId, data)) {
+        return;
       }
-      sendPeer(playerId, data);
+      // Fallback: try every active channel
+      for (const ch of ['mqtt0', 'mqtt1', 'mqtt2', 'peer']) {
+        if (ch !== preferred && sendViaChannel(ch, playerId, data)) {
+          return;
+        }
+      }
     }
 
     function broadcast(data) {
       if (destroyed) return;
-      if (mqttClient && mqttClient.connected) {
-        try {
-          mqttClient.publish(topicFor(code, 'broadcast'), JSON.stringify(data), { qos: 0 });
-        } catch (e) {}
-      }
-      for (const c of peerConns.values()) {
-        if (c && c.open) {
+      const serialized = JSON.stringify(data);
+      BROKERS.forEach((_, idx) => {
+        const c = mqttClients[`mqtt${idx}`];
+        if (c && c.connected) {
           try {
-            c.send(data);
+            c.publish(mqttTopic(code, 'broadcast'), serialized, { qos: 0 });
+          } catch (e) {}
+        }
+      });
+      for (const conn of peerConns.values()) {
+        if (conn && conn.open) {
+          try {
+            conn.send(data);
           } catch (e) {}
         }
       }
     }
 
-    function connectBroker(idx) {
-      if (destroyed) return;
-      if (failoverTimer) {
-        clearTimeout(failoverTimer);
-        failoverTimer = null;
-      }
-      if (mqttClient) {
-        try {
-          mqttClient.end(true);
-        } catch (e) {}
-        mqttClient = null;
-      }
-
-      activeBrokerIdx = idx;
-      const client = createMqttClient(BROKERS[idx], randomId('coup_h'));
-      if (!client) {
-        if (idx === 0 && BROKERS.length > 1) {
-          connectBroker(1);
-        } else {
-          emitStatus('error');
-        }
+    function handleIncoming(channel, msg) {
+      if (destroyed || !msg || !msg.playerId) return;
+      playerRoutes.set(msg.playerId, channel);
+      if (msg.action !== 'join' && msg.action !== 'sync' && isDuplicate(msg.msgId)) {
         return;
       }
-      mqttClient = client;
+      onMessage(msg.playerId, msg, (replyData) => sendToPlayer(msg.playerId, replyData));
+    }
 
-      let connectedOnce = false;
-      if (idx === 0 && BROKERS.length > 1) {
-        failoverTimer = setTimeout(() => {
-          failoverTimer = null;
-          if (!destroyed && !connectedOnce) {
-            connectBroker(1);
-          }
-        }, 4500);
-      }
+    function startMqtt(idx) {
+      if (destroyed) return;
+      const key = `mqtt${idx}`;
+      const client = createMqttClient(BROKERS[idx], randomId(`coup_h${idx}`));
+      if (!client) return;
+      mqttClients[key] = client;
 
       client.on('connect', () => {
-        if (destroyed || mqttClient !== client) return;
-        connectedOnce = true;
-        if (failoverTimer) {
-          clearTimeout(failoverTimer);
-          failoverTimer = null;
-        }
-        client.subscribe(c2hTopic, { qos: 0 }, (err) => {
-          if (destroyed || mqttClient !== client) return;
+        if (destroyed) return;
+        client.subscribe(c2hMqtt, { qos: 0 }, (err) => {
+          if (destroyed) return;
           if (!err) {
-            mqttReady = true;
-            emitStatus('ready');
+            readyChannels.add(key);
+            syncStatus();
             onReconnect();
           }
         });
       });
 
       client.on('message', (topic, payload) => {
-        if (destroyed || topic !== c2hTopic) return;
-        const msg = safeParse(payload);
-        if (!msg || !msg.playerId) return;
-        onMessage(msg.playerId, msg, (replyData) => sendToPlayer(msg.playerId, replyData));
+        if (destroyed || topic !== c2hMqtt) return;
+        handleIncoming(key, safeParse(payload));
       });
 
       client.on('offline', () => {
-        if (destroyed || mqttClient !== client) return;
-        mqttReady = false;
-        emitStatus('connecting');
+        if (destroyed) return;
+        readyChannels.delete(key);
+        syncStatus();
       });
 
-      client.on('error', () => {
-        if (destroyed || mqttClient !== client) return;
-        if (!connectedOnce && idx === 0 && BROKERS.length > 1) {
-          connectBroker(1);
-        } else if (!connectedOnce) {
-          emitStatus('error');
-        }
-      });
+      client.on('error', () => {});
     }
 
     function initPeerBackup() {
@@ -185,12 +222,15 @@
       try {
         peer = new window.Peer(`coup-online-room-${code}`, PEER_CONFIG);
         peer.on('open', () => {
-          if (!destroyed && !mqttReady) {
-            emitStatus('ready', { peerOnly: true });
-          }
+          if (destroyed) return;
+          readyChannels.add('peer');
+          syncStatus();
         });
         peer.on('disconnected', () => {
-          if (!destroyed && peer && !peer.destroyed) {
+          if (destroyed) return;
+          readyChannels.delete('peer');
+          syncStatus();
+          if (peer && !peer.destroyed) {
             try {
               peer.reconnect();
             } catch (e) {}
@@ -202,7 +242,7 @@
             if (destroyed || !msg || !msg.playerId) return;
             boundPid = msg.playerId;
             peerConns.set(boundPid, conn);
-            onMessage(boundPid, msg, (replyData) => sendToPlayer(boundPid, replyData));
+            handleIncoming('peer', msg);
           });
           conn.on('close', () => {
             if (boundPid && peerConns.get(boundPid) === conn) {
@@ -216,11 +256,14 @@
 
     function handleWake() {
       if (destroyed) return;
-      if (mqttClient && !mqttClient.connected) {
-        try {
-          mqttClient.reconnect();
-        } catch (e) {}
-      }
+      BROKERS.forEach((_, idx) => {
+        const c = mqttClients[`mqtt${idx}`];
+        if (c && !c.connected) {
+          try {
+            c.reconnect();
+          } catch (e) {}
+        }
+      });
       if (peer && !peer.destroyed && peer.disconnected) {
         try {
           peer.reconnect();
@@ -233,8 +276,11 @@
       if (document.visibilityState === 'visible') handleWake();
     }
 
-    emitStatus('connecting');
-    connectBroker(0);
+    onStatus('connecting', { channels: [] });
+    // Connect to all 3 MQTT brokers + PeerJS(TURN:443) simultaneously on host
+    if (window.mqtt) {
+      BROKERS.forEach((_, idx) => startMqtt(idx));
+    }
     initPeerBackup();
 
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -243,19 +289,17 @@
     return {
       sendToPlayer,
       broadcast,
-      getBrokerIdx: () => activeBrokerIdx,
+      getActiveChannels: () => Array.from(readyChannels),
       destroy() {
         if (destroyed) return;
         destroyed = true;
-        if (failoverTimer) clearTimeout(failoverTimer);
         document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('online', handleWake);
-        if (mqttClient) {
+        Object.values(mqttClients).forEach((c) => {
           try {
-            mqttClient.end(true);
+            c.end(true);
           } catch (e) {}
-          mqttClient = null;
-        }
+        });
         peerConns.clear();
         if (peer) {
           try {
@@ -279,20 +323,23 @@
       onDisconnect = () => {},
     } = options;
 
+    const forcePeer = isForcedPeer();
+
     let destroyed = false;
     let joined = false;
-    let activeMode = null; // 'mqtt0' | 'mqtt1' | 'peer'
+    let activeMode = null; // 'mqtt0' | 'mqtt1' | 'mqtt2' | 'peer'
     let activeMqtt = null;
     let peerConn = null;
     let peer = null;
 
     const mqttClients = {};
-    const c2hTopic = topicFor(code, 'c2h');
-    const h2cTopic = topicFor(code, `h2c/${playerId}`);
-    const broadcastTopic = topicFor(code, 'broadcast');
+    const c2hMqtt = mqttTopic(code, 'c2h');
+    const h2cMqtt = mqttTopic(code, `h2c/${playerId}`);
+    const bcMqtt = mqttTopic(code, 'broadcast');
 
     let joinRetryTimer = null;
-    let backupStartTimer = null;
+    let peerStartTimer = null;
+    let waitingHintTimer = null;
     let joinTimeoutTimer = null;
 
     function stopTimers() {
@@ -300,9 +347,13 @@
         clearInterval(joinRetryTimer);
         joinRetryTimer = null;
       }
-      if (backupStartTimer) {
-        clearTimeout(backupStartTimer);
-        backupStartTimer = null;
+      if (peerStartTimer) {
+        clearTimeout(peerStartTimer);
+        peerStartTimer = null;
+      }
+      if (waitingHintTimer) {
+        clearTimeout(waitingHintTimer);
+        waitingHintTimer = null;
       }
       if (joinTimeoutTimer) {
         clearTimeout(joinTimeoutTimer);
@@ -311,7 +362,8 @@
     }
 
     function cleanupLosers(winner) {
-      ['mqtt0', 'mqtt1'].forEach((key) => {
+      BROKERS.forEach((_, idx) => {
+        const key = `mqtt${idx}`;
         if (key !== winner && mqttClients[key]) {
           try {
             mqttClients[key].end(true);
@@ -341,7 +393,7 @@
         if (!joined) {
           joined = true;
           activeMode = source;
-          if (source === 'mqtt0' || source === 'mqtt1') {
+          if (source.startsWith('mqtt')) {
             activeMqtt = mqttClients[source];
           }
           stopTimers();
@@ -364,31 +416,33 @@
 
     function sendRaw(msg) {
       if (destroyed) return;
-      const serialized = JSON.stringify(msg);
+      const packet = { ...msg, msgId: msg.msgId || randomId('m') };
+      const serialized = JSON.stringify(packet);
+
       if (joined) {
         if (activeMqtt && activeMqtt.connected) {
           try {
-            activeMqtt.publish(c2hTopic, serialized, { qos: 0 });
+            activeMqtt.publish(c2hMqtt, serialized, { qos: 0 });
           } catch (e) {}
         } else if (peerConn && peerConn.open) {
           try {
-            peerConn.send(msg);
+            peerConn.send(packet);
           } catch (e) {}
         }
         return;
       }
 
-      // While joining, broadcast join attempt across all connected candidate transports
+      // While joining, send across all open candidate channels
       Object.values(mqttClients).forEach((c) => {
         if (c && c.connected) {
           try {
-            c.publish(c2hTopic, serialized, { qos: 0 });
+            c.publish(c2hMqtt, serialized, { qos: 0 });
           } catch (e) {}
         }
       });
       if (peerConn && peerConn.open) {
         try {
-          peerConn.send(msg);
+          peerConn.send(packet);
         } catch (e) {}
       }
     }
@@ -404,7 +458,7 @@
     }
 
     function startMqtt(idx) {
-      if (destroyed || joined) return;
+      if (destroyed || joined || forcePeer) return;
       const key = `mqtt${idx}`;
       if (mqttClients[key]) return;
       const client = createMqttClient(BROKERS[idx], randomId(`coup_c${idx}`));
@@ -413,7 +467,7 @@
 
       client.on('connect', () => {
         if (destroyed) return;
-        client.subscribe([h2cTopic, broadcastTopic], { qos: 0 }, (err) => {
+        client.subscribe([h2cMqtt, bcMqtt], { qos: 0 }, (err) => {
           if (destroyed || err) return;
           if (!joined) {
             sendJoin();
@@ -424,9 +478,8 @@
       });
 
       client.on('message', (topic, payload) => {
-        if (destroyed || (topic !== h2cTopic && topic !== broadcastTopic)) return;
-        const data = safeParse(payload);
-        handlePayload(key, data);
+        if (destroyed || (topic !== h2cMqtt && topic !== bcMqtt)) return;
+        handlePayload(key, safeParse(payload));
       });
 
       client.on('error', () => {});
@@ -446,7 +499,12 @@
           conn.on('open', () => {
             if (destroyed || joined) return;
             try {
-              conn.send({ action: 'join', playerId, payload: { playerName } });
+              conn.send({
+                action: 'join',
+                playerId,
+                msgId: randomId('m'),
+                payload: { playerName },
+              });
             } catch (e) {}
           });
           conn.on('data', (data) => handlePayload('peer', data));
@@ -463,14 +521,15 @@
 
     function handleWake() {
       if (destroyed) return;
-      if (joined && activeMqtt && !activeMqtt.connected) {
-        try {
-          activeMqtt.reconnect();
-        } catch (e) {}
-      } else if (joined && activeMqtt && activeMqtt.connected) {
-        sendSync();
-      }
-      if (!joined) {
+      if (joined) {
+        if (activeMqtt && !activeMqtt.connected) {
+          try {
+            activeMqtt.reconnect();
+          } catch (e) {}
+        } else if (activeMqtt && activeMqtt.connected) {
+          sendSync();
+        }
+      } else {
         sendJoin();
       }
     }
@@ -514,28 +573,32 @@
     }
 
     onStatus('connecting');
-    if (window.mqtt) {
-      startMqtt(0);
-    } else {
+
+    if (forcePeer || !window.mqtt) {
       startPeerBackup();
+    } else {
+      // Race all 3 MQTT brokers immediately in parallel
+      BROKERS.forEach((_, idx) => startMqtt(idx));
+      // Launch PeerJS + TURN:443 fallback quickly if MQTT hasn't completed
+      peerStartTimer = setTimeout(() => {
+        if (!destroyed && !joined) startPeerBackup();
+      }, 1800);
     }
 
     joinRetryTimer = setInterval(() => {
       if (!destroyed && !joined) sendJoin();
     }, 1500);
 
-    backupStartTimer = setTimeout(() => {
-      if (destroyed || joined) return;
-      if (BROKERS.length > 1) startMqtt(1);
-      startPeerBackup();
-    }, 3000);
+    waitingHintTimer = setTimeout(() => {
+      if (!destroyed && !joined) onStatus('waiting_host');
+    }, 5000);
 
     joinTimeoutTimer = setTimeout(() => {
       if (destroyed || joined) return;
       stopTimers();
       destroy();
       onJoinError('TIMEOUT');
-    }, 16000);
+    }, 22000);
 
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('online', handleWake);
