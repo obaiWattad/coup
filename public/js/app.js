@@ -362,19 +362,24 @@
   let lang = localStorage.getItem('coup_lang') || 'ar';
   let cardStyle = localStorage.getItem('coup_card_style') || 'original';
   let activeTab = 'create';
-  let myPlayerId = localStorage.getItem('coup_player_id');
-  if (!myPlayerId) {
+  let myPlayerId = null;
+  try {
+    myPlayerId = sessionStorage.getItem('coup_player_id');
+    if (!myPlayerId) {
+      myPlayerId = 'p_' + Math.random().toString(36).slice(2, 10);
+      sessionStorage.setItem('coup_player_id', myPlayerId);
+    }
+  } catch (e) {
     myPlayerId = 'p_' + Math.random().toString(36).slice(2, 10);
-    localStorage.setItem('coup_player_id', myPlayerId);
   }
   let myPlayerName = localStorage.getItem('coup_player_name') || '';
 
   let transportMode = 'detecting';
   let socket = null;
 
-  let peer = null;
-  let p2pHostConn = null;
-  let p2pClientConns = new Map();
+  let hostTransport = null;
+  let clientTransport = null;
+  let hostTransportStatus = 'idle';
   let localRoom = null;
   let localBotTimer = null;
 
@@ -680,12 +685,64 @@
     return code;
   }
 
+  function updateLobbyHostStatus(status = hostTransportStatus) {
+    hostTransportStatus = status;
+    const pill = el('lobby-host-status');
+    if (!pill) return;
+    const isServerlessHost = Boolean(localRoom && hostTransport);
+    if (!isServerlessHost || status === 'idle') {
+      pill.style.display = 'none';
+      return;
+    }
+    pill.style.display = 'inline-flex';
+    pill.className = `lobby-status-pill ${status}`;
+    if (status === 'ready') {
+      pill.textContent =
+        lang === 'ar'
+          ? '🟢 الغرفة جاهزة — يمكن لأصدقائك الانضمام الآن'
+          : '🟢 Room ready — friends can join now';
+    } else if (status === 'connecting') {
+      pill.textContent =
+        lang === 'ar'
+          ? '🟡 جاري فتح الاتصال بالغرفة...'
+          : '🟡 Opening room connection...';
+    } else {
+      pill.textContent =
+        lang === 'ar'
+          ? '🔴 تعذر فتح الاتصال، جرّب إعادة إنشاء الغرفة'
+          : '🔴 Connection failed — try creating a new room';
+    }
+  }
+
+  function destroyServerlessTransports({ sendLeave = false } = {}) {
+    if (localBotTimer) {
+      clearTimeout(localBotTimer);
+      localBotTimer = null;
+    }
+    if (clientTransport) {
+      if (sendLeave) clientTransport.leave();
+      clientTransport.destroy();
+      clientTransport = null;
+    }
+    if (hostTransport) {
+      hostTransport.destroy();
+      hostTransport = null;
+    }
+    hostTransportStatus = 'idle';
+    updateLobbyHostStatus('idle');
+  }
+
   function broadcastLocalRoomState() {
     if (!localRoom) return;
     handleIncomingState(localRoom.getStateForPlayer(myPlayerId));
-    for (const [pid, conn] of p2pClientConns.entries()) {
-      if (conn && conn.open) {
-        conn.send({ type: 'room_state', state: localRoom.getStateForPlayer(pid) });
+    if (hostTransport) {
+      for (const p of localRoom.players) {
+        if (!p.isBot && p.id !== myPlayerId) {
+          hostTransport.sendToPlayer(p.id, {
+            type: 'room_state',
+            state: localRoom.getStateForPlayer(p.id),
+          });
+        }
       }
     }
     scheduleLocalBotStep();
@@ -706,18 +763,8 @@
     }, 1000);
   }
 
-  const PEER_CONFIG = {
-    config: {
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' },
-        { urls: 'stun:global.stun.twilio.com:3478' },
-      ],
-    },
-  };
-
   function createP2PRoom(playerName, withBots = false) {
+    destroyServerlessTransports();
     const roomCode = generateP2PRoomCode();
     localRoom = new window.CoupGameEngine.CoupRoom(roomCode, myPlayerId, playerName);
     if (withBots) {
@@ -727,42 +774,58 @@
       localRoom.startGame();
     }
 
-    if (typeof window.Peer === 'function') {
-      try {
-        if (peer) peer.destroy();
-        peer = new window.Peer(`coup-online-room-${roomCode}`, PEER_CONFIG);
-        peer.on('connection', (conn) => {
-          conn.on('data', (msg) => handleP2PClientMessage(conn, msg));
-          conn.on('close', () => {
-            for (const [pid, c] of p2pClientConns.entries()) {
-              if (c === conn) {
-                p2pClientConns.delete(pid);
-                if (localRoom) {
-                  localRoom.removePlayer(pid);
-                  broadcastLocalRoomState();
-                }
-              }
+    if (!withBots && window.CoupRelayTransport) {
+      hostTransport = window.CoupRelayTransport.createHost(roomCode, {
+        onStatus: (state) => updateLobbyHostStatus(state),
+        onReconnect: () => {
+          if (!localRoom || !hostTransport) return;
+          for (const p of localRoom.players) {
+            if (!p.isBot && p.id !== myPlayerId) {
+              hostTransport.sendToPlayer(p.id, {
+                type: 'room_state',
+                state: localRoom.getStateForPlayer(p.id),
+              });
             }
-          });
-        });
-      } catch (e) {}
+          }
+        },
+        onMessage: (playerId, msg, replyFn) => handleRelayClientMessage(playerId, msg, replyFn),
+      });
     }
     broadcastLocalRoomState();
   }
 
-  function handleP2PClientMessage(conn, msg) {
+  function handleRelayClientMessage(playerId, msg, replyFn) {
     if (!localRoom || !msg) return;
-    const { action, payload, playerId } = msg;
+    const { action, payload = {} } = msg;
+
     if (action === 'join') {
-      const res = localRoom.addPlayer(playerId, payload.playerName, false);
-      if (res.error) {
-        conn.send({ type: 'join_error', error: res.error });
+      const existing = localRoom.getPlayer(playerId);
+      if (!existing && localRoom.state !== 'LOBBY') {
+        if (replyFn) replyFn({ type: 'join_error', error: 'GAME_ALREADY_IN_PROGRESS' });
         return;
       }
-      p2pClientConns.set(playerId, conn);
+      const res = localRoom.addPlayer(playerId, payload.playerName, false);
+      if (res.error) {
+        if (replyFn) replyFn({ type: 'join_error', error: res.error });
+        return;
+      }
       broadcastLocalRoomState();
       return;
     }
+
+    if (action === 'sync') {
+      if (localRoom.getPlayer(playerId) && replyFn) {
+        replyFn({ type: 'room_state', state: localRoom.getStateForPlayer(playerId) });
+      }
+      return;
+    }
+
+    if (action === 'leave') {
+      localRoom.removePlayer(playerId);
+      broadcastLocalRoomState();
+      return;
+    }
+
     if (action === 'declare_action')
       localRoom.declareAction(playerId, payload.actionId, payload.targetId);
     else if (action === 'pass_reaction') localRoom.passReaction(playerId);
@@ -783,8 +846,8 @@
           text: payload.text,
         };
         showReactionToast(toastPayload);
-        for (const c of p2pClientConns.values()) {
-          if (c && c.open) c.send({ type: 'player_reaction', payload: toastPayload });
+        if (hostTransport) {
+          hostTransport.broadcast({ type: 'player_reaction', payload: toastPayload });
         }
       }
       return;
@@ -793,68 +856,58 @@
   }
 
   function joinP2PRoom(roomCode, playerName) {
-    if (typeof window.Peer !== 'function') {
+    if (!window.CoupRelayTransport) {
       showHomeError(lang === 'ar' ? 'تعذر الاتصال بالشبكة' : 'Network unavailable');
       return;
     }
+    destroyServerlessTransports();
+    localRoom = null;
+
     const cleanCode = roomCode.trim().toUpperCase();
     const submitBtn = el('btn-submit-room');
     if (submitBtn) submitBtn.disabled = true;
     el('submit-room-text').textContent =
       lang === 'ar' ? 'جاري الاتصال بالغرفة...' : 'Connecting to room...';
 
-    if (peer) peer.destroy();
-    let settled = false;
-    const clearJoinPending = () => {
-      if (joinTimeout) {
-        clearTimeout(joinTimeout);
-        joinTimeout = null;
-      }
+    let hasJoined = false;
+    const resetSubmitBtn = () => {
       if (submitBtn) submitBtn.disabled = false;
       updateHomeTabUI();
     };
-    let joinTimeout = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      try {
-        if (peer) peer.destroy();
-      } catch (e) {}
-      clearJoinPending();
-      showHomeError(
-        lang === 'ar'
-          ? 'انتهت مهلة الاتصال بالغرفة. تأكد من الكود وأن المضيف متصل.'
-          : 'Connection timed out. Check the code and ensure host is online.'
-      );
-    }, 12000);
 
-    peer = new window.Peer(undefined, PEER_CONFIG);
-    peer.on('open', () => {
-      const conn = peer.connect(`coup-online-room-${cleanCode}`, { reliable: true });
-      p2pHostConn = conn;
-      conn.on('open', () => {
-        if (settled) return;
-        settled = true;
-        clearJoinPending();
-        conn.send({ action: 'join', playerId: myPlayerId, payload: { playerName } });
-      });
-      conn.on('data', (data) => {
-        if (data.type === 'room_state') handleIncomingState(data.state);
-        else if (data.type === 'player_reaction') showReactionToast(data.payload);
-        else if (data.type === 'join_error') {
-          settled = true;
-          clearJoinPending();
-          showHomeError(data.error);
+    const errorMap = {
+      ROOM_FULL:
+        lang === 'ar' ? 'الغرفة ممتلئة (6/6 لاعبين).' : 'Room is full (6/6 players).',
+      GAME_ALREADY_IN_PROGRESS:
+        lang === 'ar'
+          ? 'اللعبة بدأت بالفعل في هذه الغرفة.'
+          : 'This game has already started.',
+      TIMEOUT:
+        lang === 'ar'
+          ? 'تعذر الوصول للغرفة. تأكد من الكود وأن المضيف لا يزال فاتحاً الصفحة.'
+          : 'Could not reach room. Check the code and ensure host still has the page open.',
+      UNAVAILABLE:
+        lang === 'ar'
+          ? 'تعذر تحميل خدمة الاتصال. أعد تحميل الصفحة.'
+          : 'Connection service unavailable. Please refresh the page.',
+    };
+
+    clientTransport = window.CoupRelayTransport.joinRoom(cleanCode, {
+      playerId: myPlayerId,
+      playerName,
+      onState: (state) => {
+        if (!hasJoined) {
+          hasJoined = true;
+          resetSubmitBtn();
         }
-      });
-      conn.on('error', () => {
-        if (settled) return;
-        settled = true;
-        clearJoinPending();
-        showHomeError(
-          lang === 'ar' ? 'تعذر الاتصال بالمضيف.' : 'Could not connect to host.'
-        );
-      });
-      conn.on('close', () => {
+        handleIncomingState(state);
+      },
+      onReaction: (payload) => showReactionToast(payload),
+      onJoinError: (err) => {
+        resetSubmitBtn();
+        showHomeError(errorMap[err] || (lang === 'ar' ? `خطأ: ${err}` : `Error: ${err}`));
+      },
+      onDisconnect: () => {
         if (roomState && roomState.state !== 'GAME_OVER') {
           showReactionToast({
             playerName: 'System',
@@ -866,17 +919,7 @@
                 : 'Disconnected from room host!',
           });
         }
-      });
-    });
-    peer.on('error', () => {
-      if (settled) return;
-      settled = true;
-      clearJoinPending();
-      showHomeError(
-        lang === 'ar'
-          ? 'لم يتم العثور على الغرفة. تأكد من الكود.'
-          : 'Room not found. Check the 6-character code.'
-      );
+      },
     });
   }
 
@@ -914,8 +957,8 @@
             text: payload.text,
           };
           showReactionToast(toastData);
-          for (const c of p2pClientConns.values()) {
-            if (c && c.open) c.send({ type: 'player_reaction', payload: toastData });
+          if (hostTransport) {
+            hostTransport.broadcast({ type: 'player_reaction', payload: toastData });
           }
         }
         return;
@@ -925,8 +968,8 @@
       return;
     }
 
-    if (p2pHostConn && p2pHostConn.open) {
-      p2pHostConn.send({ action: eventName, playerId: myPlayerId, payload });
+    if (clientTransport) {
+      clientTransport.sendCommand(eventName, payload);
       return;
     }
 
@@ -998,6 +1041,7 @@
     el('lobby-player-count').textContent = state.players.length;
     const isHost = state.hostId === myPlayerId;
     el('lobby-host-controls').style.display = isHost ? 'flex' : 'none';
+    updateLobbyHostStatus();
     const startBtn = el('btn-start-game');
     startBtn.disabled = !isHost || state.players.length < 2;
     startBtn.innerHTML = isHost
@@ -2165,6 +2209,7 @@
     el('btn-start-game').addEventListener('click', () => sendGameCommand('start_game'));
 
     el('btn-leave-lobby').addEventListener('click', () => {
+      destroyServerlessTransports({ sendLeave: true });
       localRoom = null;
       roomState = null;
       showScreen('screen-home');
@@ -2172,6 +2217,7 @@
 
     el('btn-home-logo').addEventListener('click', () => {
       if (!roomState || confirm(lang === 'ar' ? 'العودة للصفحة الرئيسية؟' : 'Leave game?')) {
+        destroyServerlessTransports({ sendLeave: true });
         localRoom = null;
         roomState = null;
         showScreen('screen-home');

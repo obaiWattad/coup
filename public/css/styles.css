@@ -451,7 +451,40 @@ button, a, .coup-card, .player-seat-card, .fan-card {
   font-weight: 900;
   letter-spacing: 0.2em;
   color: #f0abfc;
-  margin: 0.35rem 0 0.75rem;
+  margin: 0.35rem 0 0.55rem;
+}
+
+.lobby-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.28rem 0.75rem;
+  border-radius: 99px;
+  margin-bottom: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(30, 41, 59, 0.75);
+  color: #cbd5e1;
+}
+
+.lobby-status-pill.ready {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+.lobby-status-pill.connecting {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.lobby-status-pill.error {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: #fca5a5;
 }
 
 .lobby-share-btns {

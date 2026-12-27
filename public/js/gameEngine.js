@@ -148,14 +148,14 @@
     }
 
     addPlayer(id, name, isBot = false) {
-      if (this.players.length >= 6) {
-        return { error: 'ROOM_FULL' };
-      }
       const existing = this.players.find((p) => p.id === id);
       if (existing) {
         existing.connected = true;
         existing.name = name || existing.name;
         return { player: existing };
+      }
+      if (this.players.length >= 6) {
+        return { error: 'ROOM_FULL' };
       }
       const cleanName = (name || 'Player').trim().slice(0, 18) || 'Player';
       const color = PLAYER_COLORS[this.players.length % PLAYER_COLORS.length];

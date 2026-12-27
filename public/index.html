@@ -27,8 +27,12 @@
   <link rel="icon" type="image/jpeg" href="assets/cards/modern-contessa.jpg" />
   <link rel="stylesheet" href="css/styles.css" />
   <link rel="stylesheet" href="css/mobile.css" />
-  <!-- PeerJS for Serverless P2P Online Multiplayer -->
+  <!-- MQTT-over-WSS for Reliable Serverless Multiplayer (4G/5G & Mobile WebViews) -->
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" defer></script>
+  <!-- PeerJS Backup P2P Transport -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <!-- Hybrid Serverless Relay Transport -->
+  <script src="js/relayTransport.js" defer></script>
   <!-- Universal Coup Game Engine -->
   <script src="js/gameEngine.js" defer></script>
   <!-- Main Application Logic -->
@@ -178,6 +182,7 @@
         <div class="lobby-code-banner">
           <div class="lobby-code-label" data-i18n="room_code_label">كود الغرفة لمشاركته مع أصدقائك</div>
           <div class="room-code-value" id="lobby-room-code">------</div>
+          <div class="lobby-status-pill" id="lobby-host-status" style="display: none;"></div>
           <div class="lobby-share-btns">
             <button class="secondary-btn" id="btn-copy-code">
               <span>📋</span>
