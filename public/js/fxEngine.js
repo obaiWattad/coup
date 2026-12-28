@@ -686,92 +686,17 @@
           } else if (ev.actionId === 'assassinate') {
             if (actorRect && targetRect) this.launchActionTrail(actorRect, targetRect, 'assassinate');
             this.pulseTarget(ev.targetId, myPlayerId, 'fx-hit');
-            this.enqueueDuel({
-              variant: 'slash',
-              accent: '#ef4444',
-              role: 'assassin',
-              cardStyle,
-              eyebrow: ar ? '🗡️ استدعاء القاتل — اغتيال!' : '🗡️ ASSASSINATE!',
-              actorName,
-              actorColor,
-              targetName,
-              targetColor,
-              arrow,
-              impact: meta.spendAmount
-                ? ar
-                  ? `-${meta.spendAmount} 🪙 | هل لديك الكونتيسا؟`
-                  : `-${meta.spendAmount} 🪙 | Counter with Contessa?`
-                : ar
-                ? 'هل لديك الكونتيسا؟'
-                : 'Counter with Contessa?',
-              sparks: 14,
-              duration: 1380,
-              lang,
-              tone: 'danger',
-            });
+            this.burstSparks(this.getCenterRect(), '#ef4444', 14);
           } else if (ev.actionId === 'steal') {
             if (actorRect && targetRect) this.launchActionTrail(actorRect, targetRect, 'steal');
-            this.enqueueDuel({
-              variant: 'steal',
-              accent: '#38bdf8',
-              role: 'captain',
-              cardStyle,
-              eyebrow: ar ? '⚓ استدعاء القبطان — سرقة!' : '⚓ CAPTAIN — STEAL!',
-              actorName,
-              actorColor,
-              targetName,
-              targetColor,
-              arrow,
-              impact: ar ? 'محاولة سرقة 2 🪙' : 'Stealing up to 2 🪙',
-              sparks: 10,
-              duration: 1280,
-              lang,
-              tone: 'cyan',
-            });
+            this.burstSparks(this.getCenterRect(), '#38bdf8', 10);
           } else if (ev.actionId === 'tax') {
-            this.enqueueDuel({
-              variant: 'summon',
-              accent: '#d946ef',
-              role: 'duke',
-              cardStyle,
-              eyebrow: ar ? '👑 استدعاء الدوق — ضريبة!' : '👑 DUKE — TAX!',
-              actorName,
-              actorColor,
-              impact: ar ? 'جمع +3 عملات من الخزينة' : 'Collecting +3 coins',
-              sparks: 10,
-              duration: 1220,
-              lang,
-              tone: 'violet',
-            });
+            this.burstSparks(this.getCenterRect(), '#d946ef', 10);
           } else if (ev.actionId === 'exchange') {
             if (actorRect) this.launchActionTrail(actorRect, treasury, 'exchange');
-            this.enqueueDuel({
-              variant: 'exchange',
-              accent: '#a3e635',
-              role: 'ambassador',
-              cardStyle,
-              eyebrow: ar ? '🔄 استدعاء السفير — تبديل!' : '🔄 AMBASSADOR — EXCHANGE!',
-              actorName,
-              actorColor,
-              impact: ar ? 'سحب وتبديل بطاقتين مع الكومة' : 'Swapping cards with Court Deck',
-              sparks: 8,
-              duration: 1240,
-              lang,
-              tone: 'mint',
-            });
+            this.burstSparks(this.getCenterRect(), '#a3e635', 8);
           } else if (ev.actionId === 'foreign_aid') {
-            this.enqueueDuel({
-              variant: 'summon',
-              accent: '#fbbf24',
-              icon: '🤝',
-              eyebrow: ar ? 'مساعدة خارجية' : 'FOREIGN AID',
-              actorName,
-              actorColor,
-              impact: ar ? '+2 🪙 (يمكن للدوق الصد)' : '+2 🪙 (Blockable by Duke)',
-              duration: 1100,
-              lang,
-              tone: 'gold',
-            });
+            this.burstSparks(this.getCenterRect(), '#fbbf24', 8);
           }
           break;
         }
@@ -779,25 +704,7 @@
         case 'block_declared': {
           this.pulseTarget(ev.actorId, myPlayerId, 'fx-shield');
           this.burstSparks(actorRect, '#a855f7', 12);
-          this.enqueueDuel({
-            variant: 'trap',
-            accent: '#a855f7',
-            role: ev.claimedRole,
-            cardStyle,
-            eyebrow: ar ? '🛡️ تفعيل بطاقة صد!' : '🛡️ COUNTER TRAP!',
-            actorName,
-            actorColor,
-            targetName,
-            targetColor,
-            arrow,
-            impact: ar
-              ? `يدّعي ${this._roleLabel(ev.claimedRole, lang)} لإيقاف الهجوم`
-              : `Blocks with ${this._roleLabel(ev.claimedRole, lang)}`,
-            sparks: 12,
-            duration: 1350,
-            lang,
-            tone: 'violet',
-          });
+          this.burstSparks(this.getCenterRect(), '#a855f7', 12);
           break;
         }
 

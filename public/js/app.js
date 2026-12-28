@@ -358,6 +358,7 @@
   let prevLogTopId = null;
   let hideMyCards = false;
   let prevAlertSig = '';
+  let lastArenaCardSig = '';
 
   // Restore saved sound preference
   if (typeof sfx.setEnabled === 'function') {
@@ -525,6 +526,7 @@
     document.body.classList.toggle('in-game', inGame);
     if (!inGame) {
       document.body.classList.remove('has-active-prompt');
+      lastArenaCardSig = '';
     }
     if (!inGame && hideMyCards) {
       hideMyCards = false;
@@ -1564,6 +1566,9 @@
       'AWAITING_BLOCK_REACTION',
     ].includes(state.state);
     document.body.classList.toggle('has-active-prompt', hasPrompt);
+    if (state.state !== 'AWAITING_ACTION_REACTION' && state.state !== 'AWAITING_BLOCK_REACTION') {
+      lastArenaCardSig = '';
+    }
 
     if (state.state === 'GAME_OVER' && state.winner) {
       const isHost = state.hostId === myPlayerId;
@@ -1832,87 +1837,92 @@
           }</span>`
         : '';
 
+      const arenaSig = `A:${state.turnNumber}:${act.actorId}:${act.type}:${act.challengeResolved ? 1 : 0}`;
+      const isFreshSummon = arenaSig !== lastArenaCardSig;
+      lastArenaCardSig = arenaSig;
+
       const claimedMeta = act.claimedRole ? ROLE_META[act.claimedRole] : null;
-      const cardShowcaseHtml = claimedMeta
+      const arenaCardHtml = claimedMeta
         ? `
-          <div class="reaction-claimed-card role-${act.claimedRole}" data-inspect-role="${act.claimedRole}" title="${
-            lang === 'ar' ? 'اضغط لعرض قدرات البطاقة' : 'Tap for card details'
-          }">
-            <img src="${getRoleCardSrc(act.claimedRole)}" alt="${escapeHtml(claimedMeta.en)}" />
-            <div class="reaction-card-pill">${claimedMeta.icon} ${lang === 'ar' ? claimedMeta.ar : claimedMeta.en}</div>
+          <div class="arena-card-stage">
+            <div class="arena-active-card role-${act.claimedRole} ${isFreshSummon ? 'animate-summon' : ''} ${
+              act.type === 'assassinate' ? 'is-assassinate' : ''
+            }" data-inspect-role="${act.claimedRole}" title="${
+              lang === 'ar' ? 'اضغط لعرض قدرات البطاقة' : 'Tap for card details'
+            }">
+              ${isFreshSummon ? '<div class="arena-card-aura"></div>' : ''}
+              <img src="${getRoleCardSrc(act.claimedRole)}" alt="${escapeHtml(claimedMeta.en)}" />
+              ${isFreshSummon ? '<div class="arena-card-sheen"></div>' : ''}
+              ${isFreshSummon && act.type === 'assassinate' ? '<div class="arena-slash-flash"></div>' : ''}
+              <div class="arena-card-pill">${claimedMeta.icon} ${lang === 'ar' ? claimedMeta.ar : claimedMeta.en}</div>
+            </div>
           </div>
         `
         : `
-          <div class="reaction-emblem-tile">
-            <span class="reaction-emblem-icon">${actMeta.icon}</span>
-            <span class="reaction-emblem-sub">${act.type === 'foreign_aid' ? '+2 🪙' : ''}</span>
+          <div class="arena-card-stage">
+            <div class="arena-emblem-card ${isFreshSummon ? 'animate-summon' : ''}">
+              ${isFreshSummon ? '<div class="arena-card-aura"></div>' : ''}
+              <span class="arena-emblem-icon">${actMeta.icon}</span>
+              <span class="arena-emblem-title">${lang === 'ar' ? actMeta.ar : actMeta.en}</span>
+              <span class="arena-emblem-sub">${act.type === 'foreign_aid' ? '+2 🪙' : ''}</span>
+            </div>
           </div>
         `;
 
       container.innerHTML = `
-        <div class="reaction-panel" ${isTargetedMe ? 'style="border-color: #ef4444;"' : ''}>
-          <div class="reaction-hero-row">
-            ${cardShowcaseHtml}
-            <div class="reaction-hero-info">
+        <div class="reaction-stage-stack">
+          ${arenaCardHtml}
+          <div class="reaction-panel" ${isTargetedMe ? 'style="border-color: #ef4444;"' : ''}>
+            ${
+              isTargetedMe
+                ? `<span class="target-alert-badge">⚠️ ${lang === 'ar' ? 'أنت المستهدف!' : 'You are targeted!'}</span>`
+                : ''
+            }
+            ${provenBadge}
+            <div class="reaction-hero-title" style="text-align:center;">
               ${
-                isTargetedMe
-                  ? `<span class="target-alert-badge">⚠️ ${lang === 'ar' ? 'أنت المستهدف!' : 'You are targeted!'}</span>`
-                  : ''
+                lang === 'ar'
+                  ? `${escapeHtml(actor ? actor.name : '')} يلعب ${actionLabel}${
+                      target ? ` ضد ${escapeHtml(target.name)}` : ''
+                    }`
+                  : `${escapeHtml(actor ? actor.name : '')} plays ${actionLabel}${
+                      target ? ` on ${escapeHtml(target.name)}` : ''
+                    }`
               }
-              ${provenBadge}
-              <div class="reaction-hero-title">
-                ${
-                  lang === 'ar'
-                    ? `${escapeHtml(actor ? actor.name : '')} يلعب ${actionLabel}${
-                        target ? ` ضد ${escapeHtml(target.name)}` : ''
-                      }`
-                    : `${escapeHtml(actor ? actor.name : '')} plays ${actionLabel}${
-                        target ? ` on ${escapeHtml(target.name)}` : ''
-                      }`
-                }
-              </div>
-              ${
-                claimedMeta
-                  ? `<div class="reaction-hero-sub">${
-                      lang === 'ar'
-                        ? `يدّعي بطاقة ${claimedMeta.ar} — اضغط عليها للتفاصيل`
-                        : `Claims ${claimedMeta.en} — tap card for details`
-                    }</div>`
-                  : ''
-              }
-              ${!canIReact || haveIPassed ? progressBadge : ''}
             </div>
-          </div>
 
-          ${
-            canIReact
-              ? `
-                <div class="reaction-buttons-row">
-                  <button class="react-btn pass" id="btn-pass-reaction" ${haveIPassed ? 'disabled' : ''}>
-                    ✅ ${
-                      haveIPassed
-                        ? lang === 'ar'
-                          ? 'تم التمرير...'
-                          : 'Passed...'
-                        : lang === 'ar'
-                        ? 'موافقة (Pass)'
-                        : 'Allow (Pass)'
+            ${
+              canIReact
+                ? `
+                  <div class="reaction-buttons-row">
+                    <button class="react-btn pass" id="btn-pass-reaction" ${haveIPassed ? 'disabled' : ''}>
+                      ✅ ${
+                        haveIPassed
+                          ? lang === 'ar'
+                            ? 'تم التمرير...'
+                            : 'Passed...'
+                          : lang === 'ar'
+                          ? 'موافقة (Pass)'
+                          : 'Allow (Pass)'
+                      }
+                    </button>
+                    ${
+                      canChallenge
+                        ? `<button class="react-btn challenge" id="btn-challenge-action" ${haveIPassed ? 'disabled' : ''}>
+                             🚨 ${lang === 'ar' ? 'تحدي (كذاب)!' : 'Challenge!'}
+                           </button>`
+                        : ''
                     }
-                  </button>
-                  ${
-                    canChallenge
-                      ? `<button class="react-btn challenge" id="btn-challenge-action" ${haveIPassed ? 'disabled' : ''}>
-                           🚨 ${lang === 'ar' ? 'تحدي (كذاب)!' : 'Challenge!'}
-                         </button>`
-                      : ''
-                  }
-                  ${blockButtonsHtml}
-                </div>
-              `
-              : `<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:center; font-size: 0.8rem; color: #cbd5e1;">
-                   <span>⏳ ${lang === 'ar' ? 'بانتظار رد بقية اللاعبين...' : 'Waiting for other players...'}</span>
-                 </div>`
-          }
+                    ${blockButtonsHtml}
+                  </div>
+                  ${haveIPassed ? progressBadge : ''}
+                `
+                : `<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:center; font-size: 0.8rem; color: #cbd5e1;">
+                     <span>⏳ ${lang === 'ar' ? 'بانتظار رد بقية اللاعبين...' : 'Waiting for other players...'}</span>
+                     ${progressBadge}
+                   </div>`
+            }
+          </div>
         </div>
       `;
 
@@ -1973,58 +1983,60 @@
             }</span>`
           : '';
 
+      const arenaSig = `B:${state.turnNumber}:${blk.blockerId}:${blk.claimedRole}`;
+      const isFreshSummon = arenaSig !== lastArenaCardSig;
+      lastArenaCardSig = arenaSig;
+
       container.innerHTML = `
-        <div class="reaction-panel" style="border-color: #a855f7;">
-          <div class="reaction-hero-row">
-            <div class="reaction-claimed-card role-${blk.claimedRole} is-blocking-card" data-inspect-role="${blk.claimedRole}" title="${
+        <div class="reaction-stage-stack">
+          <div class="arena-card-stage">
+            <div class="arena-active-card role-${blk.claimedRole} is-blocking-card ${
+              isFreshSummon ? 'animate-summon' : ''
+            }" data-inspect-role="${blk.claimedRole}" title="${
               lang === 'ar' ? 'اضغط لعرض قدرات البطاقة' : 'Tap for card details'
             }">
+              ${isFreshSummon ? '<div class="arena-shield-ring"></div>' : ''}
               <span class="reaction-shield-badge">🛡️</span>
               <img src="${getRoleCardSrc(blk.claimedRole)}" alt="${escapeHtml(rMeta.en)}" />
-              <div class="reaction-card-pill">${rMeta.icon} ${lang === 'ar' ? rMeta.ar : rMeta.en}</div>
-            </div>
-            <div class="reaction-hero-info">
-              <div class="reaction-hero-title" style="color: #e9d5ff;">
-                ${
-                  lang === 'ar'
-                    ? `${escapeHtml(blocker ? blocker.name : '')} يصد الحركة بـ ${rMeta.ar}!`
-                    : `${escapeHtml(blocker ? blocker.name : '')} blocks with ${rMeta.en}!`
-                }
-              </div>
-              <div class="reaction-hero-sub">
-                ${
-                  lang === 'ar'
-                    ? 'اقبل الصد أو تحدّ إن كنت تعتقد أنه يخدع'
-                    : 'Accept the block or challenge the bluff'
-                }
-              </div>
-              ${!canIReact || haveIPassed ? progressBadge : ''}
+              ${isFreshSummon ? '<div class="arena-card-sheen"></div>' : ''}
+              <div class="arena-card-pill">${rMeta.icon} ${lang === 'ar' ? rMeta.ar : rMeta.en}</div>
             </div>
           </div>
-          ${
-            canIReact
-              ? `
-                <div class="reaction-buttons-row">
-                  <button class="react-btn pass" id="btn-accept-block" ${haveIPassed ? 'disabled' : ''}>
-                    ✅ ${
-                      haveIPassed
-                        ? lang === 'ar'
-                          ? 'تم القبول...'
-                          : 'Accepted...'
-                        : lang === 'ar'
-                        ? 'قبول الصد (Pass)'
-                        : 'Accept Block'
-                    }
-                  </button>
-                  <button class="react-btn challenge" id="btn-challenge-block" ${haveIPassed ? 'disabled' : ''}>
-                    🚨 ${lang === 'ar' ? 'تحدي الصد (كذاب)!' : 'Challenge Block!'}
-                  </button>
-                </div>
-              `
-              : `<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:center; font-size: 0.8rem; color: #cbd5e1;">
-                   <span>⏳ ${lang === 'ar' ? 'بانتظار رد اللاعبين...' : 'Waiting for players...'}</span>
-                 </div>`
-          }
+          <div class="reaction-panel" style="border-color: #a855f7;">
+            <div class="reaction-hero-title" style="color: #e9d5ff; text-align:center;">
+              ${
+                lang === 'ar'
+                  ? `${escapeHtml(blocker ? blocker.name : '')} يصد الحركة بـ ${rMeta.ar}!`
+                  : `${escapeHtml(blocker ? blocker.name : '')} blocks with ${rMeta.en}!`
+              }
+            </div>
+            ${
+              canIReact
+                ? `
+                  <div class="reaction-buttons-row">
+                    <button class="react-btn pass" id="btn-accept-block" ${haveIPassed ? 'disabled' : ''}>
+                      ✅ ${
+                        haveIPassed
+                          ? lang === 'ar'
+                            ? 'تم القبول...'
+                            : 'Accepted...'
+                          : lang === 'ar'
+                          ? 'قبول الصد (Pass)'
+                          : 'Accept Block'
+                      }
+                    </button>
+                    <button class="react-btn challenge" id="btn-challenge-block" ${haveIPassed ? 'disabled' : ''}>
+                      🚨 ${lang === 'ar' ? 'تحدي الصد (كذاب)!' : 'Challenge Block!'}
+                    </button>
+                  </div>
+                  ${haveIPassed ? progressBadge : ''}
+                `
+                : `<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:center; font-size: 0.8rem; color: #cbd5e1;">
+                     <span>⏳ ${lang === 'ar' ? 'بانتظار رد اللاعبين...' : 'Waiting for players...'}</span>
+                     ${progressBadge}
+                   </div>`
+            }
+          </div>
         </div>
       `;
 
