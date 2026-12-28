@@ -1,5 +1,16 @@
 import { soundEngine } from '../audio/soundEngine.js';
 import { fxEngine } from '../fx/fxDirector.js';
+import { ROLE_META } from '../shared/roles.js';
+import { renderQrSvg } from '../shared/qrCode.js';
+import {
+  THEMES,
+  getProfile,
+  isThemeUnlocked,
+  setTheme,
+  applyVisualTheme,
+  renderProfileModal,
+  computeRank,
+} from './profileStore.js';
 import {
   store,
   el,
@@ -15,7 +26,99 @@ import {
 } from './store.js';
 import { openCardInspector, updateCardStyleLabel, updatePeekButtonUI } from './cards.js';
 
+export function updateProfileUiBadges() {
+  const profile = getProfile();
+  const rankInfo = computeRank(profile);
+  const rankEl = el('profile-rank-mini');
+  if (rankEl) {
+    rankEl.textContent = `${rankInfo.current.icon} ${
+      store.lang === 'ar' ? rankInfo.current.ar : rankInfo.current.en
+    }`;
+  }
+  const themeEl = el('theme-label');
+  if (themeEl) {
+    const tObj = THEMES.find((t) => t.id === profile.theme) || THEMES[0];
+    themeEl.textContent = store.lang === 'ar' ? tObj.nameAr : tObj.nameEn;
+  }
+}
+
+function closeBluffNotePopover() {
+  const pop = el('bluff-note-popover');
+  if (pop) pop.classList.remove('open');
+  store.activeNoteTarget = null;
+}
+
+export function openBluffNotePopover(playerId, cardIdx, anchorRect) {
+  const pop = el('bluff-note-popover');
+  const grid = el('bluff-note-grid');
+  if (!pop || !grid) return;
+
+  const key = `${playerId}:${cardIdx}`;
+  store.activeNoteTarget = { playerId, cardIdx, key };
+  const current = (store.bluffNotes && store.bluffNotes[key]) || '';
+  const activeRoles =
+    (store.roomState && store.roomState.activeRoles) || [
+      'duke',
+      'assassin',
+      'captain',
+      'ambassador',
+      'contessa',
+    ];
+  const lang = store.lang;
+
+  const roleButtons = activeRoles
+    .map((role) => {
+      const m = ROLE_META[role];
+      if (!m) return '';
+      return `<button type="button" class="bluff-note-btn ${current === role ? 'active' : ''}" data-note-val="${role}">${m.icon} ${
+        lang === 'ar' ? m.ar : m.en
+      }</button>`;
+    })
+    .join('');
+
+  grid.innerHTML =
+    roleButtons +
+    `<button type="button" class="bluff-note-btn ${current === 'suspect' ? 'active' : ''}" data-note-val="suspect">⚠️ ${
+      lang === 'ar' ? 'مشبوه' : 'Suspect'
+    }</button>` +
+    `<button type="button" class="bluff-note-btn clear" data-note-val="">✖ ${
+      lang === 'ar' ? 'مسح' : 'Clear'
+    }</button>`;
+
+  grid.querySelectorAll('[data-note-val]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const val = btn.getAttribute('data-note-val');
+      if (!store.bluffNotes) store.bluffNotes = {};
+      if (!val) delete store.bluffNotes[key];
+      else store.bluffNotes[key] = val;
+      triggerHaptic(8);
+      closeBluffNotePopover();
+      if (store.roomState) store.lastRenderedState = null;
+      window.dispatchEvent(new CustomEvent('coup:rerender'));
+    });
+  });
+
+  pop.classList.add('open');
+  if (anchorRect) {
+    const popW = 248;
+    const popH = 195;
+    let left = anchorRect.left + anchorRect.width / 2 - popW / 2;
+    let top = anchorRect.bottom + 8;
+    left = Math.max(10, Math.min(window.innerWidth - popW - 10, left));
+    if (top + popH > window.innerHeight - 10) {
+      top = Math.max(10, anchorRect.top - popH - 8);
+    }
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  }
+}
+
 export function initBindings(actions = {}) {
+  applyVisualTheme();
+  updateProfileUiBadges();
+  actions.openBluffNotePopover = openBluffNotePopover;
+  window.addEventListener('coup:rerender', () => actions.rerender?.());
   const params = new URLSearchParams(window.location.search);
   const urlRoom = params.get('room');
   const pathRoomMatch = window.location.pathname.match(/\/room\/([A-Za-z0-9]+)/i);
@@ -85,6 +188,7 @@ export function initBindings(actions = {}) {
   document.addEventListener('click', () => {
     el('settings-menu')?.classList.remove('open');
     el('emoji-popover')?.classList.remove('open');
+    closeBluffNotePopover();
     const tp = el('card-tracker-popover');
     if (tp) {
       tp.classList.remove('open');
@@ -92,6 +196,7 @@ export function initBindings(actions = {}) {
     }
   });
 
+  el('bluff-note-popover')?.addEventListener('click', (e) => e.stopPropagation());
   el('card-tracker-popover')?.addEventListener('click', (e) => e.stopPropagation());
   el('settings-menu')?.addEventListener('click', (e) => e.stopPropagation());
 
@@ -103,6 +208,7 @@ export function initBindings(actions = {}) {
       document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
       el('settings-menu')?.classList.remove('open');
       el('emoji-popover')?.classList.remove('open');
+      closeBluffNotePopover();
       const tp = el('card-tracker-popover');
       if (tp) {
         tp.classList.remove('open');
@@ -128,6 +234,35 @@ export function initBindings(actions = {}) {
       localStorage.setItem('coup_lang', store.lang);
     } catch (e) {}
     actions.applyLanguage?.();
+    updateProfileUiBadges();
+  });
+
+  el('btn-open-profile')?.addEventListener('click', () => {
+    el('settings-menu')?.classList.remove('open');
+    const body = el('profile-modal-body');
+    if (body) {
+      renderProfileModal(body, store.lang, () => {
+        updateProfileUiBadges();
+        actions.rerender?.();
+      });
+    }
+    el('modal-profile')?.classList.add('open');
+  });
+
+  el('btn-cycle-theme')?.addEventListener('click', () => {
+    const profile = getProfile();
+    const unlocked = THEMES.filter((t) => isThemeUnlocked(t.id, profile));
+    if (!unlocked.length) return;
+    const curIdx = unlocked.findIndex((t) => t.id === profile.theme);
+    const nextTheme = unlocked[(curIdx + 1) % unlocked.length];
+    setTheme(nextTheme.id);
+    updateProfileUiBadges();
+    showReactionToast({
+      playerName: 'ObaiTech',
+      playerColor: nextTheme.swatch || '#fbbf24',
+      emoji: '🎨',
+      text: store.lang === 'ar' ? `الثيم: ${nextTheme.nameAr}` : `Theme: ${nextTheme.nameEn}`,
+    });
   });
 
   // Card Style Switch
@@ -282,7 +417,8 @@ export function initBindings(actions = {}) {
         );
         return;
       }
-      actions.joinRoom?.(codeVal, nameVal);
+      const spectate = Boolean(el('input-join-spectate')?.checked);
+      actions.joinRoom?.(codeVal, nameVal, spectate);
     }
   });
 
@@ -339,6 +475,36 @@ export function initBindings(actions = {}) {
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   });
 
+  el('btn-show-qr')?.addEventListener('click', () => {
+    if (!store.roomState) return;
+    const baseUrl = window.location.href.split('?')[0].split('#')[0];
+    const url = `${baseUrl}?room=${store.roomState.roomCode}`;
+    const container = el('qr-svg-container');
+    if (container) {
+      try {
+        container.innerHTML = renderQrSvg(url, { size: 220, fg: '#0b0f19', bg: '#ffffff', quietZone: 4 });
+      } catch (e) {
+        container.textContent = url;
+      }
+    }
+    const codeTxt = el('qr-room-code-text');
+    if (codeTxt) codeTxt.textContent = store.roomState.roomCode;
+    el('modal-qr')?.classList.add('open');
+  });
+
+  el('btn-qr-copy-link')?.addEventListener('click', () => {
+    if (!store.roomState) return;
+    const baseUrl = window.location.href.split('?')[0].split('#')[0];
+    const url = `${baseUrl}?room=${store.roomState.roomCode}`;
+    copyTextToClipboard(url);
+    showReactionToast({
+      playerName: 'System',
+      playerColor: '#38bdf8',
+      emoji: '🔗',
+      text: store.lang === 'ar' ? 'تم نسخ رابط الدعوة!' : 'Invite link copied!',
+    });
+  });
+
   el('btn-add-bot')?.addEventListener('click', () => actions.sendCommand?.('add_bot'));
 
   // Lobby Timer Selector
@@ -347,6 +513,34 @@ export function initBindings(actions = {}) {
       if (chip.disabled) return;
       const sec = Number(chip.getAttribute('data-timer-sec'));
       actions.sendCommand?.('set_settings', { turnTimerSec: sec });
+    });
+  });
+
+  // Lobby Mode Selector
+  document.querySelectorAll('#lobby-mode-selector .setting-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      if (chip.disabled) return;
+      actions.sendCommand?.('set_settings', { mode: chip.getAttribute('data-mode') });
+    });
+  });
+
+  // Lobby Royal Decrees Selector
+  document.querySelectorAll('#lobby-decrees-selector .setting-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      if (chip.disabled) return;
+      actions.sendCommand?.('set_settings', {
+        royalDecrees: chip.getAttribute('data-decrees') === '1',
+      });
+    });
+  });
+
+  // Lobby Series Selector
+  document.querySelectorAll('#lobby-series-selector .setting-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      if (chip.disabled) return;
+      actions.sendCommand?.('set_settings', {
+        seriesRounds: Number(chip.getAttribute('data-series')),
+      });
     });
   });
 
@@ -373,13 +567,14 @@ export function initBindings(actions = {}) {
     }
   });
 
-  // Emoji Reactions
+  // Emoji Reactions & Quick Bluff Callouts
   document.querySelectorAll('#emoji-popover .emoji-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       el('emoji-popover')?.classList.remove('open');
       actions.sendCommand?.('send_reaction', {
         emoji: btn.getAttribute('data-emoji'),
         text: btn.getAttribute('data-text'),
+        isCallout: btn.getAttribute('data-callout') === '1',
       });
     });
   });

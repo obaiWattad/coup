@@ -25,7 +25,8 @@ import {
 } from './ui/boardView.js';
 import { renderDynamicPrompt } from './ui/promptView.js';
 import { renderActionButtons } from './ui/actionsView.js';
-import { initBindings } from './ui/bindings.js';
+import { initBindings, updateProfileUiBadges } from './ui/bindings.js';
+import { recordMatchResult } from './ui/profileStore.js';
 
 let session = null;
 
@@ -48,24 +49,24 @@ function buildActions() {
         session.createP2PRoom(playerName, false);
       }
     },
-    joinRoom: (roomCode, playerName) => {
+    joinRoom: (roomCode, playerName, spectate = false) => {
       if (!session) return;
       if (session.getTransportMode() === 'socketio') {
         session.sendCommand(
           'join_room',
-          { roomCode, playerName, playerId: store.myPlayerId },
+          { roomCode, playerName, playerId: store.myPlayerId, spectate: Boolean(spectate) },
           (res) => {
             if (res && res.error) {
               showHomeError(
                 store.lang === 'ar'
-                  ? 'الغرفة غير موجودة أو بدأت اللعبة'
+                  ? 'الغرفة غير موجودة أو ممتلئة'
                   : `Error: ${res.error}`
               );
             }
           }
         );
       } else {
-        session.joinP2PRoom(roomCode, playerName);
+        session.joinP2PRoom(roomCode, playerName, { spectate: Boolean(spectate) });
       }
     },
     leaveRoom: () => {
@@ -77,6 +78,7 @@ function buildActions() {
       store.selectedAction = null;
       store.selectedTargetId = null;
       store.exchangeSelection = [];
+      store.bluffNotes = {};
       store.isServerlessHost = false;
       store.hostTransportStatus = 'idle';
       updateLobbyHostStatus('idle', false);
@@ -84,7 +86,8 @@ function buildActions() {
         'phase-my-turn',
         'phase-alert',
         'phase-block',
-        'phase-exchange'
+        'phase-exchange',
+        'phase-examine'
       );
       showScreen('screen-home');
     },
@@ -157,6 +160,37 @@ export function handleIncomingState(state) {
     Boolean(state.state === 'AWAITING_BLOCK_REACTION')
   );
   document.body.classList.toggle('phase-exchange', Boolean(state.state === 'AWAITING_EXCHANGE'));
+  document.body.classList.toggle(
+    'phase-examine',
+    Boolean(state.state === 'AWAITING_EXAMINE_TARGET' || state.state === 'AWAITING_EXAMINE_DECISION')
+  );
+
+  // Clear private bluff notes on lobby or fresh match start
+  const hasMatchStartEvent =
+    Array.isArray(state.recentEvents) &&
+    state.recentEvents.some((ev) => ev && ev.kind === 'match_start');
+  if (
+    state.state === 'LOBBY' ||
+    (state.state === 'TURN_START' &&
+      state.turnNumber === 1 &&
+      (store.lastMatchStateName === 'GAME_OVER' || store.lastMatchStateName === 'LOBBY')) ||
+    (hasMatchStartEvent && store.lastMatchStateName === 'GAME_OVER')
+  ) {
+    store.bluffNotes = {};
+  }
+  store.lastMatchStateName = state.state;
+
+  // Record finished match into local progression profile
+  if (state.state === 'GAME_OVER' && state.winner && !state.isSpectator) {
+    const matchKey = `${state.roomCode}:${state.turnNumber}:${state.winner.id}:${
+      (state.series && state.series.currentRound) || 1
+    }`;
+    if (store.profileSyncedMatchKey !== matchKey) {
+      store.profileSyncedMatchKey = matchKey;
+      recordMatchResult(state, store.myPlayerId);
+      updateProfileUiBadges();
+    }
+  }
 
   let alertSig = '';
   if (mustLoseNow) alertSig = `loss:${state.turnNumber}:${state.pendingLoss.playerId}`;

@@ -222,7 +222,7 @@
 
   .action-btn.coup-ready,
   .action-btn[data-action-id="coup"]:not(:disabled),
-  .action-btn[data-action-id="exchange"] {
+  .actions-clean-grid:not(:has([data-action-id="examine"])) .action-btn[data-action-id="exchange"] {
     grid-column: 1 / -1;
   }
 
@@ -943,5 +943,66 @@
   .duel-emblem-card {
     width: 116px;
     height: 162px;
+  }
+}
+
+/* ================= OBAI EDITION V2 MOBILE REFINEMENTS ================= */
+@media (max-width: 768px) {
+  .lobby-settings-grid {
+    grid-template-columns: 1fr;
+    gap: 0.45rem;
+  }
+
+  .status-meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.12rem;
+  }
+
+  .decree-pill,
+  .series-pill {
+    font-size: 0.62rem;
+    padding: 0.12rem 0.42rem;
+  }
+
+  /* Compact 2-col actions grid fits up to 8 buttons (Inquisitor mode) cleanly without page scroll */
+  .actions-clean-grid {
+    gap: 0.28rem;
+  }
+
+  .action-btn {
+    min-height: 44px;
+    padding: 0.3rem 0.42rem;
+  }
+
+  .action-role-thumb {
+    width: 24px;
+    height: 32px;
+  }
+
+  .spectator-bar {
+    padding: 0.48rem 0.68rem;
+    font-size: 0.78rem;
+    flex-shrink: 0;
+  }
+
+  .podium-scandal-card {
+    font-size: 0.72rem;
+    padding: 0.42rem 0.6rem;
+  }
+
+  .podium-awards-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.3rem;
+  }
+
+  .podium-award-badge {
+    padding: 0.32rem 0.4rem;
+    font-size: 0.68rem;
+  }
+
+  .bluff-note-popover {
+    width: 236px;
   }
 }

@@ -1,23 +1,33 @@
-import { ACTIONS, ROLES } from './constants.js';
+import { ACTIONS, ROLES, BOT_PERSONALITIES } from './constants.js';
 
-// Reference shared constants so consumers/linters see explicit engine alignment.
 void ACTIONS;
 void ROLES;
 
+function getPersonality(bot) {
+  return BOT_PERSONALITIES[bot && bot.botPersonality] || BOT_PERSONALITIES.calculator;
+}
+
 /**
  * AI Bot Decision Engine.
- * Returns an action descriptor if a bot acted, or null.
+ * Supports Classic & Inquisitor modes, Royal Decrees, and distinct bot personalities.
  */
 export function stepBot(room) {
   if (room.state === 'LOBBY' || room.state === 'GAME_OVER') return null;
+
+  const isInquisitorMode = room.settings && room.settings.mode === 'inquisitor';
+  const decreeId = room.activeDecree ? room.activeDecree.id : null;
+  const coupCost = decreeId === 'coup_discount' ? 6 : 7;
+  const assassinateCost = decreeId === 'cheap_blood' ? 2 : 3;
+  const aidBanned = decreeId === 'aid_embargo';
 
   // 1. If a bot must choose an influence to lose (drop lowest-priority card)
   if (room.state === 'AWAITING_LOSE_INFLUENCE' && room.pendingLoss) {
     const bot = room.getPlayer(room.pendingLoss.playerId);
     if (bot && bot.isBot) {
-      const anyThreat = room.getAlivePlayers().some((p) => p.id !== bot.id && p.coins >= 3);
+      const anyThreat = room.getAlivePlayers().some((p) => p.id !== bot.id && p.coins >= 2);
       const keepPriority = {
         ambassador: 1,
+        inquisitor: 3.5,
         assassin: 2,
         contessa: anyThreat ? 4 : 2,
         captain: 3,
@@ -38,12 +48,51 @@ export function stepBot(room) {
     return null;
   }
 
-  // 2. If a bot is completing Ambassador Exchange
+  // 1b. If a bot is targeted by Inquisitor Examine and must pick which card to show
+  if (room.state === 'AWAITING_EXAMINE_TARGET' && room.examinePool) {
+    const target = room.getPlayer(room.examinePool.targetId);
+    if (target && target.isBot) {
+      const priority = { ambassador: 1, assassin: 2, captain: 3, inquisitor: 3.5, contessa: 4, duke: 5 };
+      const candidates = [];
+      target.influences.forEach((inf, idx) => {
+        if (!inf.revealed) candidates.push({ idx, score: priority[inf.role] || 1 });
+      });
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => a.score - b.score);
+        room.chooseExamineCard(target.id, candidates[0].idx);
+        return { type: 'bot_examine_pick', botId: target.id };
+      }
+    }
+    return null;
+  }
+
+  // 1c. If a bot Inquisitor sees a target's card and decides force swap vs keep
+  if (room.state === 'AWAITING_EXAMINE_DECISION' && room.examinePool) {
+    const actor = room.getPlayer(room.examinePool.actorId);
+    if (actor && actor.isBot) {
+      const seenRole = room.examinePool.role;
+      const forceSwap =
+        seenRole === 'duke' ||
+        seenRole === 'assassin' ||
+        seenRole === 'inquisitor' ||
+        (seenRole === 'contessa' && actor.coins >= assassinateCost);
+      room.resolveExamine(actor.id, forceSwap);
+      return { type: 'bot_examine_decision', botId: actor.id };
+    }
+    return null;
+  }
+
+  // 2. If a bot is completing Ambassador / Inquisitor Exchange
   if (room.state === 'AWAITING_EXCHANGE' && room.exchangePool) {
     const bot = room.getPlayer(room.exchangePool.playerId);
     if (bot && bot.isBot) {
-      // Prefer keeping Duke, Captain, Contessa, Assassin, Ambassador
-      const priority = { duke: 5, captain: 4, contessa: 3, assassin: 2, ambassador: 1 };
+      const pers = getPersonality(bot);
+      const priority =
+        pers.id === 'diplomat'
+          ? { duke: 5, inquisitor: 4.6, ambassador: 3.8, contessa: 4, captain: 3.5, assassin: 2 }
+          : pers.id === 'reckless'
+          ? { assassin: 5, duke: 4.5, captain: 4, inquisitor: 3.5, contessa: 2.5, ambassador: 1 }
+          : { duke: 5, captain: 4.2, inquisitor: 4, contessa: 3.5, assassin: 2.8, ambassador: 1.2 };
       const indexed = room.exchangePool.options.map((role, idx) => ({
         role,
         idx,
@@ -61,9 +110,9 @@ export function stepBot(room) {
   if (room.state === 'TURN_START') {
     const current = room.getCurrentPlayer();
     if (current && current.isBot) {
+      const pers = getPersonality(current);
       const others = room.getAlivePlayers().filter((p) => p.id !== current.id);
       if (others.length === 0) return null;
-      // Sort targets by most influences then most coins
       others.sort((a, b) => {
         const infDiff = room.getUnrevealedCount(b) - room.getUnrevealedCount(a);
         if (infDiff !== 0) return infDiff;
@@ -72,28 +121,42 @@ export function stepBot(room) {
       const bestTarget = others[0];
       const myRoles = current.influences.filter((i) => !i.revealed).map((i) => i.role);
 
-      if (current.coins >= 10 || (current.coins >= 7 && Math.random() < 0.85)) {
+      if (current.coins >= 10 || (current.coins >= coupCost && Math.random() < 0.72 + pers.aggression * 0.22)) {
         room.declareAction(current.id, 'coup', bestTarget.id);
         return { type: 'bot_action', botId: current.id };
       }
-      if (current.coins >= 3 && (myRoles.includes('assassin') || Math.random() < 0.22)) {
+      if (
+        current.coins >= assassinateCost &&
+        (myRoles.includes('assassin') || Math.random() < pers.bluffRate * (0.65 + pers.aggression * 0.6))
+      ) {
         room.declareAction(current.id, 'assassinate', bestTarget.id);
         return { type: 'bot_action', botId: current.id };
       }
-      if (myRoles.includes('duke') || Math.random() < 0.35) {
+      if (myRoles.includes('duke') || Math.random() < pers.bluffRate + 0.1) {
         room.declareAction(current.id, 'tax');
         return { type: 'bot_action', botId: current.id };
       }
       const richTargets = others.filter((p) => p.coins >= 2);
-      if (richTargets.length > 0 && (myRoles.includes('captain') || Math.random() < 0.25)) {
+      if (richTargets.length > 0 && (myRoles.includes('captain') || Math.random() < pers.bluffRate * 0.9)) {
         room.declareAction(current.id, 'steal', richTargets[0].id);
         return { type: 'bot_action', botId: current.id };
       }
-      if (myRoles.includes('ambassador') && Math.random() < 0.5) {
+      if (
+        isInquisitorMode &&
+        (myRoles.includes('inquisitor') || Math.random() < pers.bluffRate * 0.65)
+      ) {
+        if (Math.random() < 0.68) {
+          room.declareAction(current.id, 'examine', bestTarget.id);
+        } else {
+          room.declareAction(current.id, 'exchange');
+        }
+        return { type: 'bot_action', botId: current.id };
+      }
+      if (!isInquisitorMode && myRoles.includes('ambassador') && Math.random() < (pers.id === 'diplomat' ? 0.7 : 0.45)) {
         room.declareAction(current.id, 'exchange');
         return { type: 'bot_action', botId: current.id };
       }
-      if (Math.random() < 0.65) {
+      if (!aidBanned && Math.random() < 0.65) {
         room.declareAction(current.id, 'foreign_aid');
       } else {
         room.declareAction(current.id, 'income');
@@ -111,10 +174,11 @@ export function stepBot(room) {
       const bot = room.getPlayer(id);
       if (!bot || !bot.isBot) continue;
 
+      const pers = getPersonality(bot);
       const myRoles = bot.influences.filter((i) => !i.revealed).map((i) => i.role);
       const actType = room.pendingAction.type;
 
-      // If targeted by assassinate: block if holding contessa, or bluff contessa if down to 1 card
+      // Assassinate defense
       if (actType === 'assassinate' && room.pendingAction.targetId === bot.id) {
         if (myRoles.includes('contessa') || room.getUnrevealedCount(bot) === 1) {
           room.declareBlock(bot.id, 'contessa');
@@ -122,40 +186,42 @@ export function stepBot(room) {
         }
       }
 
-      // If targeted by steal: block if holding captain or ambassador (or small bluff chance)
+      // Steal defense (Captain or Ambassador/Inquisitor)
       if (actType === 'steal' && room.pendingAction.targetId === bot.id) {
         if (myRoles.includes('captain')) {
           room.declareBlock(bot.id, 'captain');
           return { type: 'bot_block', botId: bot.id };
         }
-        if (myRoles.includes('ambassador')) {
-          room.declareBlock(bot.id, 'ambassador');
+        const swapRole = isInquisitorMode ? 'inquisitor' : 'ambassador';
+        if (myRoles.includes(swapRole)) {
+          room.declareBlock(bot.id, swapRole);
           return { type: 'bot_block', botId: bot.id };
         }
-        if (Math.random() < 0.2) {
+        if (Math.random() < pers.bluffRate * 0.75) {
           room.declareBlock(bot.id, 'captain');
           return { type: 'bot_block', botId: bot.id };
         }
       }
 
-      // If foreign_aid: block if holding duke (or occasional bluff)
+      // Foreign Aid defense
       if (actType === 'foreign_aid') {
-        if (myRoles.includes('duke') || Math.random() < 0.15) {
+        if (myRoles.includes('duke') || Math.random() < pers.bluffRate * 0.55) {
           room.declareBlock(bot.id, 'duke');
           return { type: 'bot_block', botId: bot.id };
         }
       }
 
-      // Consider challenging if action not yet proven: ALWAYS challenge if mathematically proven bluff (my hand + revealed == 3)
+      // Challenge decision
       const claimed = room.pendingAction.claimedRole;
       if (claimed && !room.pendingAction.challengeResolved) {
         const myCopies = myRoles.filter((r) => r === claimed).length;
         const knownCopies = myCopies + room.getRevealedRoleCount(claimed);
+        const bountyBoost = decreeId === 'double_bounty' ? 0.1 : 0;
         if (
           knownCopies >= 3 ||
           myCopies >= 2 ||
-          (myCopies === 1 && Math.random() < 0.18) ||
-          Math.random() < 0.08
+          (myCopies === 1 && Math.random() < pers.challengeRate + bountyBoost) ||
+          Math.random() < pers.challengeRate * 0.42 + bountyBoost * 0.5
         ) {
           room.declareChallenge(bot.id);
           return { type: 'bot_challenge', botId: bot.id };
@@ -175,6 +241,7 @@ export function stepBot(room) {
       const bot = room.getPlayer(id);
       if (!bot || !bot.isBot) continue;
 
+      const pers = getPersonality(bot);
       const myRoles = bot.influences.filter((i) => !i.revealed).map((i) => i.role);
       const claimed = room.pendingBlock.claimedRole;
       const myCopies = myRoles.filter((r) => r === claimed).length;
@@ -183,7 +250,7 @@ export function stepBot(room) {
       if (
         knownCopies >= 3 ||
         myCopies >= 2 ||
-        (id === room.pendingAction.actorId && Math.random() < 0.18)
+        (id === room.pendingAction.actorId && Math.random() < pers.challengeRate * 0.85)
       ) {
         room.declareChallenge(bot.id);
         return { type: 'bot_challenge_block', botId: bot.id };

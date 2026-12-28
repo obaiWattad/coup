@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CoupRoom } from '../public/js/engine/index.js';
 import {
   computeCandidateOrder,
   compareHostAuthority,
@@ -363,6 +364,17 @@ test('encodeSnapshot / decodeSnapshot round-trip preserves Arabic names and Unic
   assert.equal(decodeSnapshot('!!!invalid-json-base64!!!'), null);
 });
 
+function advanceTurnsUntil(harnesses, targetId, maxSteps = 6) {
+  for (let i = 0; i < maxSteps; i++) {
+    const state = harnesses[targetId].latestState();
+    const cur = state && state.players[state.turnIndex];
+    if (cur && cur.id === targetId) return true;
+    if (!cur || !harnesses[cur.id]) return false;
+    harnesses[cur.id].client.sendCommand('declare_action', { actionId: 'income' });
+  }
+  return false;
+}
+
 test('Mobile host-leave scenario: A hides -> B promotes -> C acts -> A wakes & demotes with zero card loss', () => {
   const clock = new FakeClock();
   const bus = new FakeRelayBus(clock);
@@ -385,10 +397,10 @@ test('Mobile host-leave scenario: A hides -> B promotes -> C acts -> A wakes & d
     .influences.map((i) => i.role);
   assert.equal(aInitialRoles.length, 2);
 
-  // Advance turns: A takes income -> B takes income -> now it's C's turn
-  A.client.sendCommand('declare_action', { actionId: 'income' });
-  B.client.sendCommand('declare_action', { actionId: 'income' });
+  // Advance turns deterministically to C regardless of random starting player
+  assert.equal(advanceTurnsUntil({ pA: A, pB: B, pC: C }, 'pC'), true);
   assert.equal(C.latestState().players[C.latestState().turnIndex].id, 'pC');
+  const cCoinsBefore = C.latestState().players.find((p) => p.id === 'pC').coins;
 
   // A backgrounds mobile tab -> emits host_handoff, then goes offline
   A.client.hostTransport.triggerVisibilityHidden();
@@ -405,7 +417,7 @@ test('Mobile host-leave scenario: A hides -> B promotes -> C acts -> A wakes & d
   // C sends declare_action (income) to new host B
   C.client.sendCommand('declare_action', { actionId: 'income' });
   const cAfter = C.latestState().players.find((p) => p.id === 'pC');
-  assert.equal(cAfter.coins, 3);
+  assert.equal(cAfter.coins, cCoinsBefore + 1);
   // Turn advances cleanly to A (index 0)
   assert.equal(C.latestState().players[C.latestState().turnIndex].id, 'pA');
 
@@ -420,10 +432,10 @@ test('Mobile host-leave scenario: A hides -> B promotes -> C acts -> A wakes & d
   assert.equal(A.migrations[0].hostId, 'pB');
   assert.equal(A.migrations[0].epoch, 2);
 
-  // A has up-to-date state (C has 3 coins) and zero card loss
+  // A has up-to-date state (C gained 1 coin) and zero card loss
   const aLatest = A.latestState();
   assert.equal(aLatest.hostId, 'pB');
-  assert.equal(aLatest.players.find((p) => p.id === 'pC').coins, 3);
+  assert.equal(aLatest.players.find((p) => p.id === 'pC').coins, cCoinsBefore + 1);
   assert.deepEqual(
     aLatest.players.find((p) => p.id === 'pA').influences.map((i) => i.role),
     aInitialRoles
@@ -448,10 +460,10 @@ test('Silent crash scenario: A vanishes without handoff -> C action triggers com
   C.client.joinP2PRoom(code, 'Charlie');
   A.client.sendCommand('start_game');
 
-  // Advance turns to C
-  A.client.sendCommand('declare_action', { actionId: 'income' });
-  B.client.sendCommand('declare_action', { actionId: 'income' });
+  // Advance turns deterministically to C
+  assert.equal(advanceTurnsUntil({ pA: A, pB: B, pC: C }, 'pC'), true);
   assert.equal(C.latestState().players[C.latestState().turnIndex].id, 'pC');
+  const cCoinsBefore = C.latestState().players.find((p) => p.id === 'pC').coins;
 
   // A crashes silently (no host_handoff!)
   A.peerState.offline = true;
@@ -459,7 +471,7 @@ test('Silent crash scenario: A vanishes without handoff -> C action triggers com
 
   // C sends declare_action (income) while A is dead
   C.client.sendCommand('declare_action', { actionId: 'income' });
-  assert.equal(C.latestState().players.find((p) => p.id === 'pC').coins, 2);
+  assert.equal(C.latestState().players.find((p) => p.id === 'pC').coins, cCoinsBefore);
 
   // Advance clock across watchdog ticks (900ms, 1800ms, 2700ms, 3600ms) + claim delay (150ms)
   clock.advanceBy(4000);
@@ -468,7 +480,7 @@ test('Silent crash scenario: A vanishes without handoff -> C action triggers com
   assert.equal(B.client.isServerlessHost(), true);
   assert.equal(B.migrations[0].role, 'promoted');
   assert.equal(C.latestState().hostId, 'pB');
-  assert.equal(C.latestState().players.find((p) => p.id === 'pC').coins, 3);
+  assert.equal(C.latestState().players.find((p) => p.id === 'pC').coins, cCoinsBefore + 1);
   assert.equal(C.latestState().players[C.latestState().turnIndex].id, 'pA');
 
   B.client.destroy();
@@ -504,11 +516,13 @@ test('Chained host migration A -> B -> A: returning A syncs, marked connected ac
   assert.equal(C.latestState().players.find((p) => p.id === 'pA').connected, true);
   assert.equal(A.latestState().players.find((p) => p.id === 'pA').connected, true);
 
-  // Advance a turn under B so snapshot version moves forward
+  // Advance turns deterministically until A acts once under B so snapshot version moves forward
+  assert.equal(advanceTurnsUntil({ pA: A, pB: B, pC: C }, 'pA'), true);
+  const aCoinsBefore = A.latestState().players.find((p) => p.id === 'pA').coins;
   A.client.sendCommand('declare_action', { actionId: 'income' });
   const versionAfterA = C.latestState().stateVersion;
   assert.ok(versionAfterA > 0);
-  assert.equal(A.latestState().players.find((p) => p.id === 'pA').coins, 3);
+  assert.equal(A.latestState().players.find((p) => p.id === 'pA').coins, aCoinsBefore + 1);
 
   // Now B leaves via handoff -> C is next after B, or if C also disconnects, A promotes at epoch 3
   C.peerState.offline = true;
@@ -518,9 +532,46 @@ test('Chained host migration A -> B -> A: returning A syncs, marked connected ac
 
   assert.equal(A.client.isServerlessHost(), true);
   assert.equal(A.client.currentEpoch, 3);
-  assert.equal(A.latestState().players.find((p) => p.id === 'pA').coins, 3);
+  assert.equal(A.latestState().players.find((p) => p.id === 'pA').coins, aCoinsBefore + 1);
 
   A.client.destroy();
   B.client.destroy();
   C.client.destroy();
+});
+
+test('Obai Edition V2 snapshot round-trip preserves inquisitor mode, activeDecree, series, examinePool, and spectators', () => {
+  const room = new CoupRoom('V2SNAP', 'p1', 'Alice');
+  assert.equal(
+    room.setSettings('p1', { mode: 'inquisitor', royalDecrees: true, seriesRounds: 3 }).ok,
+    true
+  );
+  room.addPlayer('p2', 'Bob', false);
+  room.addSpectator('spec_1', 'Watcher');
+  assert.equal(room.startGame().ok, true);
+
+  room.activeDecree = { id: 'cheap_blood', turnsRemaining: 3 };
+  room.state = 'AWAITING_EXAMINE_DECISION';
+  room.examinePool = {
+    actorId: 'p1',
+    targetId: 'p2',
+    cardIndex: 0,
+    role: room.getPlayer('p2').influences[0].role,
+  };
+
+  const snap = room.exportSnapshot();
+  const restored = CoupRoom.fromSnapshot(snap);
+
+  assert.equal(restored.settings.mode, 'inquisitor');
+  assert.equal(restored.settings.royalDecrees, true);
+  assert.equal(restored.settings.seriesRounds, 3);
+  assert.deepEqual(restored.activeDecree, room.activeDecree);
+  assert.deepEqual(restored.series, room.series);
+  assert.deepEqual(restored.examinePool, room.examinePool);
+  assert.deepEqual(restored.spectators, room.spectators);
+
+  const specState = restored.getStateForPlayer('spec_1');
+  assert.equal(specState.isSpectator, true);
+  assert.equal(specState.examinePool.role, 'hidden');
+  assert.equal(restored.getStateForPlayer('p1').examinePool.role, room.examinePool.role);
+  assert.equal(restored.getStateForPlayer('p2').examinePool.role, room.examinePool.role);
 });

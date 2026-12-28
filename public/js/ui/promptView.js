@@ -2,6 +2,7 @@ import { ROLE_META, ACTION_META as FX_ACTION_META, getRoleCardSrc, escapeHtml } 
 import { ACTIONS } from '../engine/constants.js';
 import { store, el, triggerHaptic } from './store.js';
 import { buildCardHTML, openCardInspector } from './cards.js';
+import { renderGameOverPodium } from './podiumView.js';
 
 const UI_ACTION_META = {
   income: {
@@ -60,83 +61,145 @@ const UI_ACTION_META = {
     shortEn: 'Exchange',
     claimedRole: 'ambassador',
   },
+  examine: {
+    ...FX_ACTION_META.examine,
+    ar: 'فحص سري (المحقّق)',
+    en: 'Inquisitor Examine',
+    shortAr: 'فحص سري',
+    shortEn: 'Examine',
+    claimedRole: 'inquisitor',
+  },
 };
 
-function renderGameOverPodium({ state, container, actions }) {
+function getEffectiveSpec(state, actionId) {
+  const base = ACTIONS[actionId];
+  if (!base) return null;
+  const spec = { ...base, blockableBy: [...(base.blockableBy || [])] };
+  if (state.settings && state.settings.mode === 'inquisitor') {
+    if (actionId === 'exchange') spec.claimedRole = 'inquisitor';
+    if (actionId === 'steal') spec.blockableBy = ['captain', 'inquisitor'];
+  }
+  return spec;
+}
+
+function renderExamineTargetPrompt({ state, me, container, actions }) {
   const lang = store.lang;
-  const isHost = state.hostId === store.myPlayerId;
-  const winnerObj = state.players.find((p) => p.id === state.winner.id);
-  const winnerCards = winnerObj
-    ? winnerObj.influences
-        .map((inf) => buildCardHTML(inf.role, { size: 'mini', revealed: inf.revealed }))
-        .join('')
-    : '';
-  const stats = state.stats || {};
-  const sortedBoard = [...state.players].sort((a, b) => (b.wins || 0) - (a.wins || 0));
+  const ep = state.examinePool;
+  const actor = state.players.find((p) => p.id === ep.actorId);
+  const target = state.players.find((p) => p.id === ep.targetId);
+  const isTargetMe = ep.targetId === store.myPlayerId && !state.isSpectator;
 
-  container.innerHTML = `
-    <div class="reaction-panel victory-podium">
-      <div class="podium-crown">👑</div>
-      <div class="podium-title">
-        ${
-          lang === 'ar'
-            ? `فاز ${escapeHtml(state.winner.name)} بالجولة!`
-            : `${escapeHtml(state.winner.name)} Won!`
-        }
-      </div>
-      ${winnerCards ? `<div class="podium-cards-row">${winnerCards}</div>` : ''}
-      <div class="podium-stats-grid">
-        <div class="podium-stat-box">
-          <div class="podium-stat-val">${stats.bluffsCaught || 0}</div>
-          <div class="podium-stat-lbl">${lang === 'ar' ? 'كشف كذب' : 'Bluffs'}</div>
-        </div>
-        <div class="podium-stat-box">
-          <div class="podium-stat-val">${stats.blocksSucceeded || 0}</div>
-          <div class="podium-stat-lbl">${lang === 'ar' ? 'صد ناجح' : 'Blocks'}</div>
-        </div>
-        <div class="podium-stat-box">
-          <div class="podium-stat-val">${(stats.assassinations || 0) + (stats.coups || 0)}</div>
-          <div class="podium-stat-lbl">${lang === 'ar' ? 'انقلاب/اغتيال' : 'Strikes'}</div>
-        </div>
-        <div class="podium-stat-box">
-          <div class="podium-stat-val">${state.turnNumber || 1}</div>
-          <div class="podium-stat-lbl">${lang === 'ar' ? 'عدد الأدوار' : 'Turns'}</div>
-        </div>
-      </div>
-      <div class="podium-leaderboard">
-        ${sortedBoard
-          .map(
-            (p, i) => `
-          <div class="podium-leader-row">
-            <span>${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '•'} ${escapeHtml(p.name)}</span>
-            <span style="color:#fde68a;">🏆 ${p.wins || 0}</span>
-          </div>`
-          )
-          .join('')}
-      </div>
-      <div class="reaction-buttons-row">
-        ${
-          isHost
-            ? `
-              <button class="react-btn pass" id="btn-rematch-now">
-                🔄 ${lang === 'ar' ? 'جولة جديدة' : 'Play Again'}
-              </button>
-              <button class="secondary-btn" id="btn-return-lobby">
-                ⚙️ ${lang === 'ar' ? 'صالة الانتظار' : 'Lobby'}
-              </button>
-            `
-            : `<span style="color: var(--text-muted);">${
-                lang === 'ar' ? 'بانتظار المضيف لبدء جولة جديدة...' : 'Waiting for host...'
-              }</span>`
-        }
-      </div>
-    </div>
-  `;
+  if (isTargetMe && me) {
+    const choicesHtml = me.influences
+      .map((inf, idx) => {
+        if (inf.revealed) return '';
+        const rMeta = ROLE_META[inf.role] || ROLE_META.duke;
+        return `
+          <div class="loss-card-choice">
+            ${buildCardHTML(inf.role, { size: 'large', cardIndex: idx })}
+            <button class="react-btn pass" type="button" data-examine-idx="${idx}">
+              👁️ ${lang === 'ar' ? `إظهار ${rMeta.ar}` : `Show ${rMeta.en}`}
+            </button>
+          </div>
+        `;
+      })
+      .join('');
 
-  const btnRematch = el('btn-rematch-now');
-  if (btnRematch) btnRematch.addEventListener('click', () => actions.sendCommand?.('start_game'));
-  const btnLobby = el('btn-return-lobby');
-  if (btnLobby) btnLobby.addEventListener('click', () => actions.sendCommand?.('back_to_lobby'));
+    container.innerHTML = `
+      <div class="reaction-panel" style="border-color: #14b8a6;">
+        <div style="font-weight: 900; color: #5eead4;">
+          👁️ ${
+            lang === 'ar'
+              ? `${escapeHtml(actor ? actor.name : '')} يفحصك! اختر بطاقة لإظهارها سراً`
+              : `${escapeHtml(actor ? actor.name : '')} is examining you! Pick a card to show privately`
+          }
+        </div>
+        <div class="examine-cards-grid">${choicesHtml}</div>
+      </div>
+    `;
+    container.querySelectorAll('[data-examine-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.getAttribute('data-examine-idx'), 10);
+        container.querySelectorAll('[data-examine-idx]').forEach((b) => (b.disabled = true));
+        triggerHaptic(12);
+        actions.sendCommand?.('choose_examine_card', { cardIndex: idx });
+      });
+    });
+  } else {
+    container.innerHTML = `
+      <div class="reaction-panel" style="border-color: #14b8a6;">
+        <div style="font-weight: 800; color: #99f6e4;">
+          👁️ ${
+            lang === 'ar'
+              ? `بانتظار ${escapeHtml(target ? target.name : '')} لاختيار بطاقة للفحص...`
+              : `Waiting for ${escapeHtml(target ? target.name : '')} to pick a card to show...`
+          }
+        </div>
+      </div>
+    `;
+  }
+}
+
+function renderExamineDecisionPrompt({ state, container, actions }) {
+  const lang = store.lang;
+  const ep = state.examinePool;
+  const actor = state.players.find((p) => p.id === ep.actorId);
+  const target = state.players.find((p) => p.id === ep.targetId);
+  const isActorMe = ep.actorId === store.myPlayerId && !state.isSpectator;
+
+  if (isActorMe && ep.role && ep.role !== 'hidden') {
+    const rMeta = ROLE_META[ep.role] || ROLE_META.duke;
+    container.innerHTML = `
+      <div class="reaction-panel" style="border-color: #14b8a6;">
+        <div style="font-weight: 900; color: #5eead4;">
+          👁️ ${
+            lang === 'ar'
+              ? `بطاقة ${escapeHtml(target ? target.name : '')} السرية: ${rMeta.ar}`
+              : `${escapeHtml(target ? target.name : '')}'s secret card: ${rMeta.en}`
+          }
+        </div>
+        <div class="examine-cards-grid">
+          ${buildCardHTML(ep.role, { size: 'large' })}
+        </div>
+        <div class="examine-decision-row">
+          <button class="react-btn challenge" type="button" id="btn-examine-force-swap">
+            🔄 ${lang === 'ar' ? 'إجبار على التبديل' : 'Force Swap'}
+          </button>
+          <button class="react-btn pass" type="button" id="btn-examine-keep">
+            ✅ ${lang === 'ar' ? 'إبقاء البطاقة' : 'Let Keep'}
+          </button>
+        </div>
+      </div>
+    `;
+    const swapBtn = el('btn-examine-force-swap');
+    const keepBtn = el('btn-examine-keep');
+    const lock = () => {
+      if (swapBtn) swapBtn.disabled = true;
+      if (keepBtn) keepBtn.disabled = true;
+    };
+    swapBtn?.addEventListener('click', () => {
+      lock();
+      triggerHaptic(14);
+      actions.sendCommand?.('resolve_examine', { forceSwap: true });
+    });
+    keepBtn?.addEventListener('click', () => {
+      lock();
+      triggerHaptic(10);
+      actions.sendCommand?.('resolve_examine', { forceSwap: false });
+    });
+  } else {
+    container.innerHTML = `
+      <div class="reaction-panel" style="border-color: #14b8a6;">
+        <div style="font-weight: 800; color: #99f6e4;">
+          👁️ ${
+            lang === 'ar'
+              ? `المحقّق ${escapeHtml(actor ? actor.name : '')} يفحص بطاقة ${escapeHtml(target ? target.name : '')} سراً...`
+              : `${escapeHtml(actor ? actor.name : '')} is examining ${escapeHtml(target ? target.name : '')}'s card...`
+          }
+        </div>
+      </div>
+    `;
+  }
 }
 
 function renderLoseInfluencePrompt({ state, me, container, actions }) {
@@ -290,10 +353,10 @@ function renderActionReactionPrompt({ state, me, container, actions }) {
   const act = state.pendingAction;
   const actor = state.players.find((p) => p.id === act.actorId);
   const target = act.targetId ? state.players.find((p) => p.id === act.targetId) : null;
-  const spec = ACTIONS[act.type];
+  const spec = getEffectiveSpec(state, act.type);
   const actMeta = UI_ACTION_META[act.type] || { icon: '⚡', ar: act.type, en: act.type };
   const eligibleIds = state.eligibleActionReactors || [];
-  const canIReact = me && me.alive && eligibleIds.includes(me.id);
+  const canIReact = !state.isSpectator && me && me.alive && eligibleIds.includes(me.id);
   const haveIPassed = state.passedPlayerIds.includes(myPlayerId);
   const isTargetedMe = act.targetId === myPlayerId;
   const myUnrevealedRoles = me
@@ -474,7 +537,7 @@ function renderBlockReactionPrompt({ state, me, container, actions }) {
   const blk = state.pendingBlock;
   const blocker = state.players.find((p) => p.id === blk.blockerId);
   const eligibleIds = state.eligibleBlockReactors || [];
-  const canIReact = me && me.alive && eligibleIds.includes(me.id);
+  const canIReact = !state.isSpectator && me && me.alive && eligibleIds.includes(me.id);
   const haveIPassed = state.passedPlayerIds.includes(myPlayerId);
   const rMeta = ROLE_META[blk.claimedRole];
   const progressBadge =
@@ -610,6 +673,8 @@ export function renderDynamicPrompt(state, me, actions = {}) {
     'GAME_OVER',
     'AWAITING_LOSE_INFLUENCE',
     'AWAITING_EXCHANGE',
+    'AWAITING_EXAMINE_TARGET',
+    'AWAITING_EXAMINE_DECISION',
     'AWAITING_ACTION_REACTION',
     'AWAITING_BLOCK_REACTION',
   ].includes(state.state);
@@ -632,6 +697,16 @@ export function renderDynamicPrompt(state, me, actions = {}) {
 
   if (state.state === 'AWAITING_EXCHANGE') {
     renderExchangePrompt(ctx);
+    return;
+  }
+
+  if (state.state === 'AWAITING_EXAMINE_TARGET' && state.examinePool) {
+    renderExamineTargetPrompt(ctx);
+    return;
+  }
+
+  if (state.state === 'AWAITING_EXAMINE_DECISION' && state.examinePool) {
+    renderExamineDecisionPrompt(ctx);
     return;
   }
 

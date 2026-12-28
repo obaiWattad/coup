@@ -1,4 +1,89 @@
-export const ROLES = ['duke', 'assassin', 'captain', 'ambassador', 'contessa'];
+export const CLASSIC_ROLES = ['duke', 'assassin', 'captain', 'ambassador', 'contessa'];
+export const INQUISITOR_ROLES = ['duke', 'assassin', 'captain', 'inquisitor', 'contessa'];
+export const ALL_ROLES = ['duke', 'assassin', 'captain', 'ambassador', 'inquisitor', 'contessa'];
+export const ROLES = CLASSIC_ROLES;
+
+export const BOT_PERSONALITIES = {
+  reckless: {
+    id: 'reckless',
+    icon: '🔥',
+    ar: 'متهور',
+    en: 'Reckless',
+    color: '#ef4444',
+    bluffRate: 0.42,
+    challengeRate: 0.16,
+    aggression: 0.85,
+  },
+  skeptic: {
+    id: 'skeptic',
+    icon: '🧐',
+    ar: 'شكّاك',
+    en: 'Skeptic',
+    color: '#f59e0b',
+    bluffRate: 0.18,
+    challengeRate: 0.34,
+    aggression: 0.55,
+  },
+  diplomat: {
+    id: 'diplomat',
+    icon: '🕊️',
+    ar: 'دبلوماسي',
+    en: 'Diplomat',
+    color: '#34d399',
+    bluffRate: 0.2,
+    challengeRate: 0.1,
+    aggression: 0.4,
+  },
+  calculator: {
+    id: 'calculator',
+    icon: '🧠',
+    ar: 'حاسب',
+    en: 'Calculator',
+    color: '#38bdf8',
+    bluffRate: 0.24,
+    challengeRate: 0.2,
+    aggression: 0.65,
+  },
+};
+
+export const ROYAL_DECREES = {
+  cheap_blood: {
+    id: 'cheap_blood',
+    icon: '🩸',
+    ar: 'دماء رخيصة',
+    en: 'Cheap Blood',
+    descAr: 'الاغتيال يكلّف عملتين فقط بدل 3',
+    descEn: 'Assassinate costs 2 coins instead of 3',
+    color: '#ef4444',
+  },
+  aid_embargo: {
+    id: 'aid_embargo',
+    icon: '🚫',
+    ar: 'حظر المساعدات',
+    en: 'Aid Embargo',
+    descAr: 'المساعدة الخارجية ممنوعة حالياً',
+    descEn: 'Foreign Aid is banned this decree',
+    color: '#f59e0b',
+  },
+  double_bounty: {
+    id: 'double_bounty',
+    icon: '⚖️',
+    ar: 'ثمن الكذب مضاعف',
+    en: 'Double Bounty',
+    descAr: 'كاشف الكذبة يأخذ حتى عملتين من الكاذب',
+    descEn: 'Catching a bluff steals up to 2 coins',
+    color: '#d946ef',
+  },
+  coup_discount: {
+    id: 'coup_discount',
+    icon: '⚡',
+    ar: 'انقلاب عاجل',
+    en: 'Swift Coup',
+    descAr: 'الانقلاب يكلّف 6 عملات فقط بدل 7',
+    descEn: 'Coup costs 6 coins instead of 7',
+    color: '#fbbf24',
+  },
+};
 
 export const PLAYER_COLORS = [
   '#f59e0b', // Amber/Gold
@@ -85,6 +170,21 @@ export const ROLE_META = {
     tipAr: 'درعك الواقي ضد القاتل! كثيراً ما يدّعيها اللاعبون خداعاً لإنقاذ آخر بطاقة لديهم.',
     tipEn: 'Your ultimate shield against Assassins—frequently bluffed when in danger!',
   },
+  inquisitor: {
+    en: 'Inquisitor',
+    ar: 'المحقّق',
+    icon: '👁️',
+    color: '#14b8a6',
+    fxColor: '#14b8a6',
+    originalImg: 'assets/cards/modern-inquisitor.svg',
+    hdImg: 'assets/cards/inquisitor.svg',
+    actionAr: 'فحص سري: انظر لبطاقة خصم وأجبره على تبديلها أو إبقائها، أو بدّل بطاقة واحدة من الكومة.',
+    actionEn: 'Examine: Secretly inspect 1 opponent card and force a swap or let them keep it, OR exchange 1 card with the deck.',
+    blockAr: 'يمنع القبطان من سرقة عملاتك.',
+    blockEn: 'Blocks another player from stealing from you.',
+    tipAr: 'يكشف الكاذبين بلا مخاطرة تحدي! بديل السفير في طور المحقّق.',
+    tipEn: 'Exposes bluffs without risking a challenge! Replaces Ambassador in Inquisitor mode.',
+  },
 };
 
 export const ACTION_META = {
@@ -95,6 +195,7 @@ export const ACTION_META = {
   assassinate: { ar: 'اغتيال', en: 'Assassinate', icon: '🗡️', role: 'assassin', accent: '#ef4444' },
   steal: { ar: 'سرقة', en: 'Steal', icon: '⚓', role: 'captain', accent: '#38bdf8' },
   exchange: { ar: 'تبديل بطاقات', en: 'Exchange', icon: '🔄', role: 'ambassador', accent: '#a3e635' },
+  examine: { ar: 'فحص سري', en: 'Examine', icon: '👁️', role: 'inquisitor', accent: '#14b8a6' },
 };
 
 export function roleAr(role) {

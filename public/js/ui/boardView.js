@@ -1,4 +1,10 @@
-import { ROLE_META, ACTION_META as FX_ACTION_META, escapeHtml } from '../shared/roles.js';
+import {
+  ROLE_META,
+  ACTION_META as FX_ACTION_META,
+  BOT_PERSONALITIES,
+  ROYAL_DECREES,
+  escapeHtml,
+} from '../shared/roles.js';
 import { store, el, triggerHaptic } from './store.js';
 import { buildCardHTML, openCardInspector, updatePeekButtonUI } from './cards.js';
 
@@ -9,7 +15,8 @@ const UI_ACTION_META = {
   tax: { ...FX_ACTION_META.tax, ar: 'ضريبة الدوق (+3)', en: 'Duke Tax (+3)' },
   assassinate: { ...FX_ACTION_META.assassinate, ar: 'اغتيال (-3)', en: 'Assassinate (-3)' },
   steal: { ...FX_ACTION_META.steal, ar: 'سرقة القبطان (+2)', en: 'Captain Steal (+2)' },
-  exchange: { ...FX_ACTION_META.exchange, ar: 'تبديل السفير', en: 'Ambassador Exchange' },
+  exchange: { ...FX_ACTION_META.exchange, ar: 'تبديل بطاقات', en: 'Exchange' },
+  examine: { ...FX_ACTION_META.examine, ar: 'فحص سري (المحقّق)', en: 'Inquisitor Examine' },
 };
 
 let phaseTimerInterval = null;
@@ -135,6 +142,21 @@ export function renderActionSpotlight(state) {
     return;
   }
 
+  if (state.state === 'AWAITING_EXAMINE_TARGET' || state.state === 'AWAITING_EXAMINE_DECISION') {
+    const ep = state.examinePool;
+    bar.className = 'action-spotlight-bar visible tone-cyan';
+    bar.innerHTML = `
+      <div class="spotlight-flow">
+        <span class="spotlight-action-pill tone-cyan">👁️ ${lang === 'ar' ? 'فحص سري' : 'Examine'}</span>
+        <span class="spotlight-actor">${ep ? getName(ep.actorId) : ''}</span>
+        <span class="spotlight-arrow">→</span>
+        <span class="spotlight-actor">${ep ? getName(ep.targetId) : ''}</span>
+      </div>
+      <span class="spotlight-meta">${lang === 'ar' ? 'المحقّق' : 'Inquisitor'}</span>
+    `;
+    return;
+  }
+
   const latestLog = state.logs && state.logs[0];
   if (latestLog && state.state === 'TURN_START') {
     bar.className = 'action-spotlight-bar visible tone-muted';
@@ -156,10 +178,14 @@ export function renderCardTracker(state) {
   if (!pop) return;
   const lang = store.lang;
   const revealed = state.revealedCounts || {};
-  const roles = ['duke', 'assassin', 'captain', 'ambassador', 'contessa'];
+  const roles =
+    Array.isArray(state.activeRoles) && state.activeRoles.length
+      ? state.activeRoles
+      : ['duke', 'assassin', 'captain', 'ambassador', 'contessa'];
   const rowsHtml = roles
     .map((role) => {
       const meta = ROLE_META[role];
+      if (!meta) return '';
       const dead = Math.min(3, revealed[role] || 0);
       const alive = 3 - dead;
       const pips = Array.from({ length: 3 }, (_, idx) =>
@@ -212,6 +238,33 @@ export function renderGameBoard(state, actions = {}) {
   const deckBadge = el('deck-count-badge');
   if (deckBadge) deckBadge.textContent = state.deckCount;
 
+  // 0. Series & Active Royal Decree micro pills
+  const seriesPill = el('series-round-pill');
+  if (seriesPill) {
+    if (state.series && state.series.totalRounds > 1) {
+      seriesPill.style.display = 'inline-flex';
+      seriesPill.textContent =
+        lang === 'ar'
+          ? `🏆 الجولة ${state.series.currentRound}/${state.series.totalRounds}`
+          : `🏆 R${state.series.currentRound}/${state.series.totalRounds}`;
+    } else {
+      seriesPill.style.display = 'none';
+    }
+  }
+
+  const decreePill = el('active-decree-pill');
+  if (decreePill) {
+    if (state.activeDecree && ROYAL_DECREES[state.activeDecree.id]) {
+      const dMeta = ROYAL_DECREES[state.activeDecree.id];
+      decreePill.style.display = 'inline-flex';
+      decreePill.style.setProperty('--decree-color', dMeta.color);
+      decreePill.title = lang === 'ar' ? dMeta.descAr : dMeta.descEn;
+      decreePill.textContent = `${dMeta.icon} ${lang === 'ar' ? dMeta.ar : dMeta.en} (${state.activeDecree.turnsRemaining})`;
+    } else {
+      decreePill.style.display = 'none';
+    }
+  }
+
   // 1. Clean Top Status Bar + 1-line Latest Event Ticker
   const banner = el('game-status-banner');
   if (banner) {
@@ -244,6 +297,21 @@ export function renderGameBoard(state, actions = {}) {
           ? `⏳ الدور عند <span style="color: ${currentTurnPlayer.color};">${escapeHtml(currentTurnPlayer.name)}</span>`
           : `⏳ <span style="color: ${currentTurnPlayer.color};">${escapeHtml(currentTurnPlayer.name)}'s</span> Turn`;
     }
+  }
+
+  if (state.state === 'AWAITING_EXAMINE_TARGET' || state.state === 'AWAITING_EXAMINE_DECISION') {
+    const ep = state.examinePool;
+    bar.className = 'action-spotlight-bar visible tone-cyan';
+    bar.innerHTML = `
+      <div class="spotlight-flow">
+        <span class="spotlight-action-pill tone-cyan">👁️ ${lang === 'ar' ? 'فحص سري' : 'Examine'}</span>
+        <span class="spotlight-actor">${ep ? getName(ep.actorId) : ''}</span>
+        <span class="spotlight-arrow">→</span>
+        <span class="spotlight-actor">${ep ? getName(ep.targetId) : ''}</span>
+      </div>
+      <span class="spotlight-meta">${lang === 'ar' ? 'المحقّق' : 'Inquisitor'}</span>
+    `;
+    return;
   }
 
   const latestLog = state.logs && state.logs[0];
@@ -319,13 +387,33 @@ export function renderGameBoard(state, actions = {}) {
           isHostViewer && !p.isBot && !p.connected && p.alive && state.state !== 'GAME_OVER';
 
         const miniCardsHTML = p.influences
-          .map((inf) =>
-            buildCardHTML(inf.revealed || state.state === 'GAME_OVER' ? inf.role : 'hidden', {
+          .map((inf, cIdx) => {
+            const noteKey = `${p.id}:${cIdx}`;
+            if (inf.revealed && store.bluffNotes && store.bluffNotes[noteKey]) {
+              delete store.bluffNotes[noteKey];
+            }
+            const showFace = inf.revealed || state.state === 'GAME_OVER';
+            const privateNote =
+              !showFace && !isMe && !state.isSpectator && store.bluffNotes
+                ? store.bluffNotes[noteKey] || null
+                : null;
+            const noteTarget =
+              !showFace && !isMe && !state.isSpectator
+                ? { playerId: p.id, cardIdx: cIdx }
+                : null;
+            return buildCardHTML(showFace ? inf.role : 'hidden', {
               size: 'mini',
               revealed: inf.revealed,
-            })
-          )
+              privateNote,
+              noteTarget,
+            });
+          })
           .join('');
+
+        const pers = p.isBot && p.botPersonality ? BOT_PERSONALITIES[p.botPersonality] : null;
+        const persTag = pers
+          ? `<span class="bot-personality-pill" style="--pers-color:${pers.color};">${pers.icon}</span>`
+          : '';
 
         return `
           <div class="player-seat-card ${isMe ? 'is-me-seat' : ''} ${isTurn ? 'active-turn' : ''} ${!p.alive ? 'eliminated' : ''} ${canTarget ? 'targetable' : ''}"
@@ -336,6 +424,7 @@ export function renderGameBoard(state, actions = {}) {
               <div class="seat-name-wrap">
                 <span class="seat-color-bar" style="background: ${p.color};"></span>
                 <span>${escapeHtml(p.name)}</span>
+                ${persTag}
                 ${isMe ? `<span style="font-size: 0.7rem; color: #38bdf8;">(${lang === 'ar' ? 'أنت' : 'You'})</span>` : ''}
               </div>
               <div class="coin-badge">🪙 ${p.coins}</div>
@@ -395,9 +484,36 @@ export function renderGameBoard(state, actions = {}) {
         openCardInspector(cEl.getAttribute('data-inspect-role'));
       });
     });
+
+    seatsGrid.querySelectorAll('[data-note-player]').forEach((cEl) => {
+      cEl.addEventListener('click', (e) => {
+        if (store.selectedAction) return;
+        e.stopPropagation();
+        const playerId = cEl.getAttribute('data-note-player');
+        const cardIdx = cEl.getAttribute('data-note-idx');
+        actions.openBluffNotePopover?.(playerId, cardIdx, cEl.getBoundingClientRect());
+      });
+    });
   }
 
-  // 4. Bottom My Hand Bar
+  // 4. Bottom My Hand Bar (or Spectator Bar)
+  const handBar = document.querySelector('.my-hand-bar');
+  const specBar = el('spectator-hand-bar');
+  if (state.isSpectator) {
+    if (handBar) handBar.style.display = 'none';
+    if (specBar) {
+      specBar.style.display = 'flex';
+      const specCount = (state.spectators || []).length;
+      specBar.innerHTML = `
+        <span>👁️ ${lang === 'ar' ? 'أنت تشاهد المباراة مباشرة' : 'Spectating Live Match'}</span>
+        <span class="spectator-count-pill">${specCount} ${lang === 'ar' ? 'مشاهد' : 'watching'}</span>
+      `;
+    }
+    return;
+  }
+  if (specBar) specBar.style.display = 'none';
+  if (handBar) handBar.style.display = '';
+
   if (me) {
     const colorDot = el('my-color-dot');
     if (colorDot) colorDot.style.background = me.color;

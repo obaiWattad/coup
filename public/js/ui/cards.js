@@ -1,4 +1,4 @@
-import { ROLE_META, getRoleCardSrc } from '../shared/roles.js';
+import { ROLE_META, getRoleCardSrc, escapeHtml } from '../shared/roles.js';
 import { t } from '../shared/i18n.js';
 import { store, el } from './store.js';
 
@@ -83,12 +83,28 @@ export function buildCardHTML(role, options = {}) {
     cardIndex = 0,
     selectedExchange = false,
     exchangeIndex = null,
+    privateNote = null,
+    noteTarget = null,
   } = options;
 
   if (role === 'hidden') {
+    const noteAttrs = noteTarget
+      ? `data-note-player="${escapeHtml(noteTarget.playerId)}" data-note-idx="${noteTarget.cardIdx}"`
+      : '';
+    const noteIcon = privateNote
+      ? privateNote === 'suspect'
+        ? '⚠️'
+        : ROLE_META[privateNote]?.icon || '?'
+      : '';
+    const noteBadge = privateNote ? `<span class="card-note-badge">${noteIcon}</span>` : '';
+    const hiddenClasses = ['coup-card', size, noteTarget ? 'has-note-target' : '']
+      .filter(Boolean)
+      .join(' ');
+    const cursorStyle = noteTarget ? 'cursor: pointer;' : 'cursor: default;';
     return `
-      <div class="coup-card ${size}" style="border-color: #64748b; cursor: default;">
+      <div class="${hiddenClasses}" ${noteAttrs} style="border-color: #64748b; ${cursorStyle}">
         <img class="coup-card-art" src="assets/cards/back.jpg" alt="Coup Card Back" />
+        ${noteBadge}
       </div>
     `;
   }

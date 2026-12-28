@@ -418,6 +418,12 @@ export class SessionClient {
     if (action === 'complete_exchange') {
       return this.localRoom.completeExchange(playerId, payload.selectedIndices);
     }
+    if (action === 'choose_examine_card') {
+      return this.localRoom.chooseExamineCard(playerId, payload.cardIndex);
+    }
+    if (action === 'resolve_examine') {
+      return this.localRoom.resolveExamine(playerId, Boolean(payload.forceSwap));
+    }
     if (action === 'set_settings') return this.localRoom.setSettings(playerId, payload);
     if (action === 'replace_with_bot') {
       return this.localRoom.replaceDisconnectedWithBot(playerId, payload.targetId);
@@ -443,9 +449,15 @@ export class SessionClient {
 
     if (action === 'join') {
       const existing = this.localRoom.getPlayer(playerId);
-      if (!existing && this.localRoom.state !== 'LOBBY') {
-        if (replyFn) replyFn({ type: 'join_error', error: 'GAME_ALREADY_IN_PROGRESS' });
-        sendAck('GAME_ALREADY_IN_PROGRESS');
+      if (!existing && (this.localRoom.state !== 'LOBBY' || Boolean(payload.spectate))) {
+        const sRes = this.localRoom.addSpectator(playerId, payload.playerName);
+        if (sRes.error) {
+          if (replyFn) replyFn({ type: 'join_error', error: sRes.error });
+          sendAck(sRes.error);
+          return;
+        }
+        sendAck(null);
+        this._broadcastLocalRoomState();
         return;
       }
       const res = this.localRoom.addPlayer(playerId, payload.playerName, false);
@@ -478,6 +490,14 @@ export class SessionClient {
           });
         }
         sendAck(null);
+      } else if (this.localRoom.getSpectator(playerId)) {
+        if (replyFn) {
+          replyFn({
+            type: 'room_state',
+            state: this.localRoom.getStateForPlayer(playerId),
+          });
+        }
+        sendAck(null);
       } else {
         sendAck('INVALID_PLAYER');
       }
@@ -492,12 +512,12 @@ export class SessionClient {
     }
 
     if (action === 'send_reaction') {
-      const p = this.localRoom.getPlayer(playerId);
+      const p = this.localRoom.getPlayer(playerId) || this.localRoom.getSpectator(playerId);
       if (p) {
         const toastPayload = {
           playerId: p.id,
           playerName: p.name,
-          playerColor: p.color,
+          playerColor: p.color || '#14b8a6',
           emoji: payload.emoji,
           text: payload.text,
         };
@@ -788,11 +808,12 @@ export class SessionClient {
     });
   }
 
-  _setupClientTransport(roomCode, playerName, { skipInitialJoin = false, epoch = 1 } = {}) {
+  _setupClientTransport(roomCode, playerName, { skipInitialJoin = false, epoch = 1, spectate = false } = {}) {
     let hasJoined = skipInitialJoin;
     this.clientTransport = this.relayFactory.joinRoom(roomCode, {
       playerId: this.myPlayerId,
       playerName,
+      spectate: Boolean(spectate),
       epoch,
       skipInitialJoin,
       onState: (state) => {
@@ -839,7 +860,7 @@ export class SessionClient {
     });
   }
 
-  joinP2PRoom(roomCode, playerName) {
+  joinP2PRoom(roomCode, playerName, options = {}) {
     this.destroyServerless();
     this.localRoom = null;
     this.soloBots = false;
@@ -855,7 +876,11 @@ export class SessionClient {
     this.lastHostSeenAt = this.nowFn();
 
     this.onClientConnectingStatus('connecting');
-    this._setupClientTransport(cleanCode, playerName, { skipInitialJoin: false, epoch: 1 });
+    this._setupClientTransport(cleanCode, playerName, {
+      skipInitialJoin: false,
+      epoch: 1,
+      spectate: Boolean(options && options.spectate),
+    });
     this._startClientWatchdog();
   }
 

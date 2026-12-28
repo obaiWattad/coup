@@ -255,6 +255,27 @@ export class CoupSoundEngine {
     });
   }
 
+  royalDecree() {
+    // Regal brass-like triad chord announcing a Royal Decree
+    const notes = [293.66, 369.99, 440.0, 587.33];
+    notes.forEach((f, idx) => {
+      this._tone(f, { type: 'sawtooth', duration: 0.38, gain: 0.12, delay: idx * 0.055, attack: 0.02 });
+      this._tone(f * 0.5, { type: 'triangle', duration: 0.42, gain: 0.14, delay: idx * 0.055, attack: 0.02 });
+    });
+  }
+
+  examine() {
+    // Mysterious glassy ping for Inquisitor Examine
+    this._tone(987.77, { type: 'sine', duration: 0.26, gain: 0.16, delay: 0, endFreq: 1174.66 });
+    this._tone(1479.98, { type: 'triangle', duration: 0.22, gain: 0.09, delay: 0.04 });
+  }
+
+  callout() {
+    // Crisp wooden/bell pop accent for Quick Bluff Callouts
+    this._tone(660, { type: 'triangle', duration: 0.075, gain: 0.18, endFreq: 880, attack: 0.004 });
+    this._tone(1320, { type: 'sine', duration: 0.09, gain: 0.1, delay: 0.02 });
+  }
+
   playForEvent(ev) {
     if (!ev || !this.enabled) return;
     switch (ev.kind) {
@@ -266,6 +287,8 @@ export class CoupSoundEngine {
         else if (ev.actionId === 'assassinate') {
           this.cardSummon();
           setTimeout(() => this.assassinate(), 90);
+        } else if (ev.actionId === 'examine') {
+          this.examine();
         } else if (ev.actionId === 'tax' || ev.actionId === 'steal' || ev.actionId === 'exchange') {
           this.cardSummon();
         } else if (ev.actionId === 'foreign_aid') {
@@ -308,6 +331,15 @@ export class CoupSoundEngine {
         break;
       case 'exchange_complete':
         this.exchange();
+        break;
+      case 'royal_decree':
+        this.royalDecree();
+        break;
+      case 'examine_card_chosen':
+        this.examine();
+        break;
+      case 'examine_resolved':
+        this.cardFlip();
         break;
       case 'victory':
         this.victory();

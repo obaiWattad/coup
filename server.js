@@ -107,7 +107,7 @@ io.on('connection', (socket) => {
     broadcastRoomState(room);
   });
 
-  socket.on('join_room', ({ roomCode, playerName, playerId }, callback) => {
+  socket.on('join_room', ({ roomCode, playerName, playerId, spectate }, callback) => {
     const cleanCode = (roomCode || '').trim().toUpperCase();
     const room = rooms.get(cleanCode);
     if (!room) {
@@ -118,8 +118,18 @@ io.on('connection', (socket) => {
     const pid = playerId || 'p_' + Math.random().toString(36).slice(2, 10);
     const existing = room.getPlayer(pid);
 
-    if (!existing && room.state !== 'LOBBY') {
-      if (typeof callback === 'function') callback({ error: 'GAME_ALREADY_IN_PROGRESS' });
+    if (!existing && (room.state !== 'LOBBY' || Boolean(spectate))) {
+      const sRes = room.addSpectator(pid, playerName || 'Spectator');
+      if (sRes.error) {
+        if (typeof callback === 'function') callback({ error: sRes.error });
+        return;
+      }
+      socket.join(cleanCode);
+      socketMeta.set(socket.id, { roomCode: cleanCode, playerId: pid });
+      if (typeof callback === 'function') {
+        callback({ ok: true, roomCode: cleanCode, playerId: pid, isSpectator: true });
+      }
+      broadcastRoomState(room);
       return;
     }
 
@@ -268,17 +278,37 @@ io.on('connection', (socket) => {
     if (res && !res.error) broadcastRoomState(room);
   });
 
+  socket.on('choose_examine_card', ({ cardIndex }, callback) => {
+    const meta = socketMeta.get(socket.id);
+    if (!meta) return;
+    const room = rooms.get(meta.roomCode);
+    if (!room) return;
+    const res = room.chooseExamineCard(meta.playerId, cardIndex);
+    if (typeof callback === 'function') callback(res);
+    if (res && !res.error) broadcastRoomState(room);
+  });
+
+  socket.on('resolve_examine', ({ forceSwap }, callback) => {
+    const meta = socketMeta.get(socket.id);
+    if (!meta) return;
+    const room = rooms.get(meta.roomCode);
+    if (!room) return;
+    const res = room.resolveExamine(meta.playerId, Boolean(forceSwap));
+    if (typeof callback === 'function') callback(res);
+    if (res && !res.error) broadcastRoomState(room);
+  });
+
   socket.on('send_reaction', ({ emoji, text }) => {
     const meta = socketMeta.get(socket.id);
     if (!meta) return;
     const room = rooms.get(meta.roomCode);
     if (!room) return;
-    const player = room.getPlayer(meta.playerId);
+    const player = room.getPlayer(meta.playerId) || room.getSpectator(meta.playerId);
     if (!player) return;
     io.to(room.roomCode).emit('player_reaction', {
       playerId: player.id,
       playerName: player.name,
-      playerColor: player.color,
+      playerColor: player.color || '#14b8a6',
       emoji: (emoji || '').slice(0, 8),
       text: (text || '').slice(0, 60),
       timestamp: Date.now(),

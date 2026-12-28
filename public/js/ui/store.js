@@ -63,6 +63,14 @@ export const RULES_HTML = {
         <li>إذا ادّعى المستهدف <strong>الكونتيسا كذباً</strong> وانكشف بالتحدي: يخسر <strong>بطاقتين</strong> (بطاقة لكشف الكذبة + بطاقة لتنفيذ الاغتيال).</li>
       </ul>
     </div>
+    <div class="info-card" style="border-inline-start-color: #14b8a6;">
+      <strong>👁️ طور المحقّق ومراسيم البلاط (Obai Edition):</strong>
+      <ul style="padding-inline-start: 1.2rem; margin-top: 0.3rem;">
+        <li><strong>المحقّق (Inquisitor):</strong> يستبدل السفير؛ يمكنه <strong>فحص بطاقة خصم سراً</strong> وإجباره على تبديلها أو إبقائها، أو تبديل بطاقة واحدة من الكومة، ويصد السرقة.</li>
+        <li><strong>مراسيم البلاط:</strong> قوانين مؤقتة تقلب الجولة (دماء رخيصة، حظر المساعدات، ثمن الكذب مضاعف، انقلاب عاجل).</li>
+        <li><strong>رادار الشك السري:</strong> اضغط على أي بطاقة مخفية للخصم لوضع تخمين لا يراه غيرك!</li>
+      </ul>
+    </div>
   `,
   en: `
     <div class="info-card green">
@@ -87,6 +95,14 @@ export const RULES_HTML = {
         <li>If an <strong>Assassin</strong> bluff is caught by a challenge: the assassination fails, the <strong>3 coins are refunded</strong>, and the bluffer loses 1 card.</li>
         <li>If <strong>Contessa</strong> blocks successfully: the <strong>3 coins remain spent</strong>.</li>
         <li>If a target <strong>bluffs Contessa</strong> and gets caught: they lose <strong>2 cards</strong> (1 for the failed bluff + 1 for the assassination resolving).</li>
+      </ul>
+    </div>
+    <div class="info-card" style="border-inline-start-color: #14b8a6;">
+      <strong>👁️ Inquisitor Mode & Royal Decrees (Obai Edition):</strong>
+      <ul style="padding-inline-start: 1.2rem; margin-top: 0.3rem;">
+        <li><strong>Inquisitor:</strong> Replaces Ambassador. Can <strong>secretly examine</strong> an opponent card and force a swap or keep it, swap 1 card from the deck, and block Steal.</li>
+        <li><strong>Royal Decrees:</strong> Rotating court rules (Cheap Blood, Aid Embargo, Double Bounty, Swift Coup).</li>
+        <li><strong>Private Bluff Notes:</strong> Tap any hidden opponent card to pin a private guess only you can see.</li>
       </ul>
     </div>
   `,
@@ -116,6 +132,10 @@ export const store = {
   prevLogTopId: null,
   prevAlertSig: '',
   lastArenaCardSig: '',
+  bluffNotes: {},
+  activeNoteTarget: null,
+  profileSyncedMatchKey: '',
+  lastMatchStateName: '',
 };
 
 export const el = (id) => (typeof document !== 'undefined' ? document.getElementById(id) : null);
@@ -192,7 +212,21 @@ export function showHomeError(msg) {
   box.style.display = 'block';
 }
 
-export function showReactionToast({ playerName, playerColor, emoji, text } = {}) {
+export function showSeatBubble(playerId, emoji, text) {
+  if (!playerId || typeof document === 'undefined') return;
+  const seat = document.querySelector(`.player-seat-card[data-seat-player-id="${playerId}"]`);
+  if (!seat) return;
+  const existing = seat.querySelector('.seat-speech-bubble');
+  if (existing) existing.remove();
+  const bubble = document.createElement('div');
+  bubble.className = 'seat-speech-bubble';
+  const shortText = String(text || '').slice(0, 26);
+  bubble.innerHTML = `<span>${escapeHtml(emoji || '💬')}</span> <span>${escapeHtml(shortText)}</span>`;
+  seat.appendChild(bubble);
+  setTimeout(() => bubble.remove(), 2900);
+}
+
+export function showReactionToast({ playerId, playerName, playerColor, emoji, text, isCallout } = {}) {
   const container = el('toast-container');
   if (!container) return;
   const item = document.createElement('div');
@@ -205,8 +239,12 @@ export function showReactionToast({ playerName, playerColor, emoji, text } = {})
     </div>
   `;
   container.appendChild(item);
-  if (typeof soundEngine.emoji === 'function') soundEngine.emoji();
+  if (isCallout && typeof soundEngine.callout === 'function') soundEngine.callout();
+  else if (typeof soundEngine.emoji === 'function') soundEngine.emoji();
   else soundEngine.card();
+  if (playerId && document.body.classList.contains('in-game')) {
+    showSeatBubble(playerId, emoji, text);
+  }
   setTimeout(() => item.remove(), 3500);
 }
 

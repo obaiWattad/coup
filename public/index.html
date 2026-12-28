@@ -25,20 +25,21 @@
   <meta name="twitter:image" content="https://obaiwattad.github.io/coup/assets/cards/modern-contessa.jpg" />
 
   <link rel="icon" type="image/jpeg" href="assets/cards/modern-contessa.jpg" />
-  <link rel="stylesheet" href="css/tokens.css?v=20261228f" />
-  <link rel="stylesheet" href="css/base.css?v=20261228f" />
-  <link rel="stylesheet" href="css/lobby.css?v=20261228f" />
-  <link rel="stylesheet" href="css/table.css?v=20261228f" />
-  <link rel="stylesheet" href="css/stage.css?v=20261228f" />
-  <link rel="stylesheet" href="css/modals.css?v=20261228f" />
-  <link rel="stylesheet" href="css/fx-duel.css?v=20261228f" />
-  <link rel="stylesheet" href="css/mobile.css?v=20261228f" />
+  <link rel="stylesheet" href="css/tokens.css?v=20261228g" />
+  <link rel="stylesheet" href="css/base.css?v=20261228g" />
+  <link rel="stylesheet" href="css/lobby.css?v=20261228g" />
+  <link rel="stylesheet" href="css/table.css?v=20261228g" />
+  <link rel="stylesheet" href="css/stage.css?v=20261228g" />
+  <link rel="stylesheet" href="css/modals.css?v=20261228g" />
+  <link rel="stylesheet" href="css/fx-duel.css?v=20261228g" />
+  <link rel="stylesheet" href="css/themes.css?v=20261228h" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261228h" />
   <!-- MQTT-over-WSS for Reliable Serverless Multiplayer (with unpkg fallback) -->
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" defer onerror="(function(){var s=document.createElement('script');s.src='https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';s.defer=true;document.head.appendChild(s);})();"></script>
   <!-- PeerJS Backup P2P Transport -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <!-- Main Application Entry (Native ES Modules) -->
-  <script type="module" src="js/main.js?v=20261228f"></script>
+  <script type="module" src="js/main.js?v=20261228g"></script>
 </head>
 <body dir="rtl">
   <div class="starfield"></div>
@@ -95,6 +96,16 @@
           <button class="settings-item" id="btn-toggle-fx">
             <span>🎬 المؤثرات السينمائية</span>
             <strong id="fx-mode-label">مفعّل</strong>
+          </button>
+
+          <button class="settings-item" id="btn-open-profile">
+            <span data-i18n="nav_profile">🏅 ملفي وإنجازاتي</span>
+            <strong id="profile-rank-mini">—</strong>
+          </button>
+
+          <button class="settings-item" id="btn-cycle-theme">
+            <span data-i18n="nav_theme">🎨 الثيم البصري</span>
+            <strong id="theme-label">Obsidian</strong>
           </button>
 
           <button class="settings-item" id="btn-share-game">
@@ -160,6 +171,10 @@
               enterkeyhint="go"
               placeholder="AB12CD"
             />
+            <label class="spectator-join-row" for="input-join-spectate">
+              <input type="checkbox" id="input-join-spectate" />
+              <span data-i18n="label_join_spectate">👁️ انضمام كمشاهد (Spectator)</span>
+            </label>
           </div>
 
           <div id="home-error-msg" class="error-banner" style="display: none;"></div>
@@ -203,6 +218,10 @@
               <span>💬</span>
               <span data-i18n="btn_whatsapp_invite">دعوة واتساب</span>
             </button>
+            <button class="secondary-btn" id="btn-show-qr" type="button">
+              <span>📱</span>
+              <span data-i18n="btn_show_qr">QR</span>
+            </button>
           </div>
         </div>
 
@@ -225,12 +244,41 @@
 
         <div class="lobby-players-list" id="lobby-players-list"></div>
 
-        <div class="lobby-timer-row" id="lobby-timer-selector">
-          <span class="lobby-timer-label">⏱️ <span data-i18n="lobby_timer_label">مؤقت الدور التلقائي</span></span>
-          <div class="lobby-timer-chips">
-            <button type="button" class="timer-chip active" data-timer-sec="0">بدون</button>
-            <button type="button" class="timer-chip" data-timer-sec="20">20ث</button>
-            <button type="button" class="timer-chip" data-timer-sec="35">35ث</button>
+        <div class="lobby-spectators-bar" id="lobby-spectators-bar" style="display: none;"></div>
+
+        <div class="lobby-settings-grid">
+          <div class="lobby-setting-row" id="lobby-mode-selector">
+            <span class="lobby-setting-label">🎭 <span data-i18n="lobby_mode_label">طور اللعب</span></span>
+            <div class="lobby-setting-chips">
+              <button type="button" class="setting-chip active" data-mode="classic" data-i18n="mode_classic">كلاسيكي</button>
+              <button type="button" class="setting-chip" data-mode="inquisitor" data-i18n="mode_inquisitor">المحقّق 👁️</button>
+            </div>
+          </div>
+
+          <div class="lobby-setting-row" id="lobby-decrees-selector">
+            <span class="lobby-setting-label">📜 <span data-i18n="lobby_decrees_label">مراسيم البلاط</span></span>
+            <div class="lobby-setting-chips">
+              <button type="button" class="setting-chip active" data-decrees="0" data-i18n="decrees_off">إيقاف</button>
+              <button type="button" class="setting-chip" data-decrees="1" data-i18n="decrees_on">تفعيل</button>
+            </div>
+          </div>
+
+          <div class="lobby-setting-row" id="lobby-series-selector">
+            <span class="lobby-setting-label">🏆 <span data-i18n="lobby_series_label">نظام البطولة</span></span>
+            <div class="lobby-setting-chips">
+              <button type="button" class="setting-chip active" data-series="1" data-i18n="series_1">جولة واحدة</button>
+              <button type="button" class="setting-chip" data-series="3" data-i18n="series_3">3 جولات</button>
+              <button type="button" class="setting-chip" data-series="5" data-i18n="series_5">5 جولات</button>
+            </div>
+          </div>
+
+          <div class="lobby-setting-row" id="lobby-timer-selector">
+            <span class="lobby-setting-label">⏱️ <span data-i18n="lobby_timer_label">مؤقت الدور</span></span>
+            <div class="lobby-setting-chips">
+              <button type="button" class="setting-chip timer-chip active" data-timer-sec="0">بدون</button>
+              <button type="button" class="setting-chip timer-chip" data-timer-sec="20">20ث</button>
+              <button type="button" class="setting-chip timer-chip" data-timer-sec="35">35ث</button>
+            </div>
           </div>
         </div>
 
@@ -254,7 +302,13 @@
 
         <!-- 1. Top Status & Latest Event Bar -->
         <div class="status-banner" id="game-status-banner">
-          <div class="turn-headline" id="turn-headline-text">...</div>
+          <div class="turn-headline-wrap">
+            <div class="turn-headline" id="turn-headline-text">...</div>
+            <div class="status-meta-pills">
+              <span class="series-pill" id="series-round-pill" style="display: none;"></span>
+              <span class="decree-pill" id="active-decree-pill" style="display: none;"></span>
+            </div>
+          </div>
 
           <div class="status-bar-right">
             <div class="latest-log-ticker" id="latest-log-ticker" role="button" tabindex="0" title="اضغط لفتح السجل الكامل"></div>
@@ -330,16 +384,26 @@
                 😊 <span data-i18n="btn_react">تفاعل</span>
               </button>
               <div class="emoji-popover" id="emoji-popover">
+                <div class="callout-section-label" data-i18n="callout_section_title">نداءات سريعة</div>
+                <div class="callout-grid">
+                  <button class="emoji-btn callout-btn" data-callout="1" data-emoji="🤥" data-text="كذاب! أتحداك!">🤥 كذاب!</button>
+                  <button class="emoji-btn callout-btn" data-callout="1" data-emoji="🔍" data-text="أثبتها!">🔍 أثبتها!</button>
+                  <button class="emoji-btn callout-btn" data-callout="1" data-emoji="👑" data-text="مستحيل معك دوق!">👑 مستحيل دوق!</button>
+                  <button class="emoji-btn callout-btn" data-callout="1" data-emoji="⚠️" data-text="احذروا منه!">⚠️ احذروا منه!</button>
+                  <button class="emoji-btn callout-btn" data-callout="1" data-emoji="🤝" data-text="صفقة؟">🤝 صفقة؟</button>
+                  <button class="emoji-btn callout-btn" data-callout="1" data-emoji="👏" data-text="ملعوبة!">👏 ملعوبة!</button>
+                </div>
+                <div class="callout-divider"></div>
                 <button class="emoji-btn" data-emoji="😎" data-text="أنا صادق 100%! 😎">😎 صادق</button>
-                <button class="emoji-btn" data-emoji="🤥" data-text="كذاب! أتحداك! 🤥">🤥 كذاب</button>
                 <button class="emoji-btn" data-emoji="🤔" data-text="مشكوك في أمرك 🤔">🤔 أشك</button>
-                <button class="emoji-btn" data-emoji="👑" data-text="أنا الدوق! 👑">👑 الدوق</button>
                 <button class="emoji-btn" data-emoji="🗡️" data-text="انتبه على بطاقاتك! 🗡️">🗡️ اغتيال</button>
                 <button class="emoji-btn" data-emoji="😂" data-text="ههههههه خدعتكم! 😂">😂 ضحك</button>
               </div>
             </div>
           </div>
         </div>
+
+        <div class="spectator-bar" id="spectator-hand-bar" style="display: none;"></div>
 
       </div>
     </section>
@@ -436,6 +500,12 @@
               <td data-col="effect" data-i18n="cs_eff_ambassador">اسحب بطاقتين وبدّل مع الكومة</td>
               <td data-col="counter" data-i18n="cs_cnt_steal">يمنع السرقة</td>
             </tr>
+            <tr class="cheatsheet-row cs-inquisitor">
+              <td data-col="influence">👁️ INQUISITOR (المحقّق)</td>
+              <td data-col="action"><strong>EXAMINE / SWAP</strong></td>
+              <td data-col="effect">افحص بطاقة خصم أو بدّل بطاقة واحدة (طور المحقّق)</td>
+              <td data-col="counter" data-i18n="cs_cnt_steal">يمنع السرقة</td>
+            </tr>
             <tr class="cheatsheet-row cs-captain">
               <td data-col="influence">⚓ CAPTAIN (القبطان)</td>
               <td data-col="action"><strong>STEAL (سرقة)</strong></td>
@@ -515,6 +585,41 @@
         </p>
       </div>
     </div>
+  </div>
+
+  <!-- ================= ON-DEMAND MODAL 6: QR ROOM INVITE ================= -->
+  <div class="modal-backdrop" id="modal-qr">
+    <div class="modal-box compact-modal qr-modal-box">
+      <div class="modal-header">
+        <h3 data-i18n="qr_modal_title">📱 امسح للانضمام السريع</h3>
+        <button class="secondary-btn compact" data-close-modal="modal-qr">✖</button>
+      </div>
+      <div class="qr-svg-wrap" id="qr-svg-container"></div>
+      <div class="qr-code-text" id="qr-room-code-text">------</div>
+      <p style="font-size: 0.8rem; color: var(--text-muted); text-align: center;" data-i18n="qr_modal_hint">
+        وجّه كاميرا هاتفك نحو الرمز للدخول مباشرة للغرفة
+      </p>
+      <button class="primary-btn" type="button" id="btn-qr-copy-link">
+        🔗 <span data-i18n="btn_copy_link">نسخ رابط الدعوة</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= ON-DEMAND MODAL 7: PROFILE & THEMES ================= -->
+  <div class="modal-backdrop" id="modal-profile">
+    <div class="modal-box compact-modal">
+      <div class="modal-header">
+        <h3 data-i18n="profile_modal_title">🏅 ملفي، إنجازاتي والثيمات</h3>
+        <button class="secondary-btn compact" data-close-modal="modal-profile">✖</button>
+      </div>
+      <div id="profile-modal-body" class="profile-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Floating Private Bluff Note Popover -->
+  <div class="bluff-note-popover" id="bluff-note-popover" role="dialog" aria-label="Private bluff note">
+    <div class="bluff-note-header" data-i18n="bluff_note_title">🧠 تخمين سري (لك وحدك)</div>
+    <div class="bluff-note-grid" id="bluff-note-grid"></div>
   </div>
 
   <!-- Toast Container -->

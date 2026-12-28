@@ -58,6 +58,14 @@ const UI_ACTION_META = {
     shortEn: 'Exchange',
     claimedRole: 'ambassador',
   },
+  examine: {
+    ...FX_ACTION_META.examine,
+    ar: 'فحص سري (المحقّق)',
+    en: 'Inquisitor Examine',
+    shortAr: 'فحص سري',
+    shortEn: 'Examine',
+    claimedRole: 'inquisitor',
+  },
 };
 
 export function renderActionButtons(state, me, isMyTurn, actions = {}) {
@@ -67,9 +75,8 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
 
   const lang = store.lang;
   const myPlayerId = store.myPlayerId;
-  const canAct = isMyTurn && state.state === 'TURN_START' && me && me.alive;
+  const canAct = !state.isSpectator && isMyTurn && state.state === 'TURN_START' && me && me.alive;
 
-  // Hide the action buttons completely when it is NOT your turn so the screen stays clean
   if (!canAct) {
     panel.style.display = 'none';
     store.selectedAction = null;
@@ -79,6 +86,11 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
   panel.style.display = 'block';
   const coins = me.coins;
   const mustCoup = coins >= 10;
+  const isInquisitor = state.settings && state.settings.mode === 'inquisitor';
+  const decreeId = state.activeDecree ? state.activeDecree.id : null;
+  const coupCost = decreeId === 'coup_discount' ? 6 : 7;
+  const assassinateCost = decreeId === 'cheap_blood' ? 2 : 3;
+  const aidBanned = decreeId === 'aid_embargo';
   const myUnrevealedRoles = me.influences.filter((i) => !i.revealed).map((i) => i.role);
   const hintBadge = el('target-instruction-badge');
 
@@ -176,10 +188,10 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
       roleClass: 'role-general',
       nameAr: '🤝 مساعدة خارجية',
       nameEn: '🤝 Foreign Aid',
-      badgeAr: '+2 عملة',
-      badgeEn: '+2 Coins',
+      badgeAr: aidBanned ? '🚫 محظور' : '+2 عملة',
+      badgeEn: aidBanned ? '🚫 Banned' : '+2 Coins',
       claimedRole: null,
-      disabled: mustCoup,
+      disabled: mustCoup || aidBanned,
       needsTarget: false,
     },
     {
@@ -187,10 +199,10 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
       roleClass: 'role-general',
       nameAr: '⚡ انقلاب (Coup)',
       nameEn: '⚡ Coup',
-      badgeAr: '-7 عملات',
-      badgeEn: '-7 Coins',
+      badgeAr: `-${coupCost} عملات`,
+      badgeEn: `-${coupCost} Coins`,
       claimedRole: null,
-      disabled: coins < 7,
+      disabled: coins < coupCost,
       needsTarget: true,
     },
     {
@@ -209,10 +221,10 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
       roleClass: 'role-assassin',
       nameAr: '🗡️ القاتل',
       nameEn: '🗡️ Assassinate',
-      badgeAr: '-3 عملات',
-      badgeEn: '-3 Coins',
+      badgeAr: `-${assassinateCost} عملات`,
+      badgeEn: `-${assassinateCost} Coins`,
       claimedRole: 'assassin',
-      disabled: mustCoup || coins < 3,
+      disabled: mustCoup || coins < assassinateCost,
       needsTarget: true,
     },
     {
@@ -227,17 +239,44 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
         mustCoup || !state.players.some((p) => p.alive && p.id !== myPlayerId && p.coins > 0),
       needsTarget: true,
     },
-    {
-      id: 'exchange',
-      roleClass: 'role-ambassador',
-      nameAr: '🔄 السفير (تبديل)',
-      nameEn: '🔄 Exchange',
-      badgeAr: 'تبديل بطاقتين',
-      badgeEn: 'Swap 2 Cards',
-      claimedRole: 'ambassador',
-      disabled: mustCoup,
-      needsTarget: false,
-    },
+    isInquisitor
+      ? {
+          id: 'exchange',
+          roleClass: 'role-inquisitor',
+          nameAr: '🔄 تبديل (المحقّق)',
+          nameEn: '🔄 Swap (Inq.)',
+          badgeAr: 'بطاقة واحدة',
+          badgeEn: 'Swap 1 Card',
+          claimedRole: 'inquisitor',
+          disabled: mustCoup,
+          needsTarget: false,
+        }
+      : {
+          id: 'exchange',
+          roleClass: 'role-ambassador',
+          nameAr: '🔄 السفير (تبديل)',
+          nameEn: '🔄 Exchange',
+          badgeAr: 'تبديل بطاقتين',
+          badgeEn: 'Swap 2 Cards',
+          claimedRole: 'ambassador',
+          disabled: mustCoup,
+          needsTarget: false,
+        },
+    ...(isInquisitor
+      ? [
+          {
+            id: 'examine',
+            roleClass: 'role-inquisitor',
+            nameAr: '👁️ فحص سري',
+            nameEn: '👁️ Examine',
+            badgeAr: 'رؤية بطاقة خصم',
+            badgeEn: 'Peek 1 Card',
+            claimedRole: 'inquisitor',
+            disabled: mustCoup,
+            needsTarget: true,
+          },
+        ]
+      : []),
   ];
 
   const mustCoupBanner = mustCoup
@@ -253,7 +292,7 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
     actionItems
       .map((item) => {
         const hasInHand = item.claimedRole && myUnrevealedRoles.includes(item.claimedRole);
-        const coupReady = item.id === 'coup' && coins >= 7;
+        const coupReady = item.id === 'coup' && coins >= coupCost;
         const hasThumb = Boolean(item.claimedRole);
         const classes = [
           'action-btn',

@@ -17,6 +17,7 @@ export function joinRoom(roomCode, options = {}) {
   const {
     playerId,
     playerName,
+    spectate = false,
     epoch = 1,
     skipInitialJoin = false,
     onState = () => {},
@@ -181,7 +182,7 @@ export function joinRoom(roomCode, options = {}) {
   }
 
   function sendJoin() {
-    sendRaw({ action: 'join', playerId, payload: { playerName } });
+    sendRaw({ action: 'join', playerId, payload: { playerName, spectate: Boolean(spectate) } });
   }
 
   function sendSync() {

@@ -1,6 +1,24 @@
-import { ROLES, PLAYER_COLORS, roleAr } from '../shared/roles.js';
+import {
+  ROLES,
+  CLASSIC_ROLES,
+  INQUISITOR_ROLES,
+  ALL_ROLES,
+  BOT_PERSONALITIES,
+  ROYAL_DECREES,
+  PLAYER_COLORS,
+  roleAr,
+} from '../shared/roles.js';
 
-export { ROLES, PLAYER_COLORS, roleAr };
+export {
+  ROLES,
+  CLASSIC_ROLES,
+  INQUISITOR_ROLES,
+  ALL_ROLES,
+  BOT_PERSONALITIES,
+  ROYAL_DECREES,
+  PLAYER_COLORS,
+  roleAr,
+};
 
 export const ACTIONS = {
   income: {
@@ -62,6 +80,15 @@ export const ACTIONS = {
     challengeable: true,
     blockableBy: [],
   },
+  examine: {
+    id: 'examine',
+    cost: 0,
+    claimedRole: 'inquisitor',
+    needsTarget: true,
+    challengeable: true,
+    blockableBy: [],
+    modes: ['inquisitor'],
+  },
 };
 
 export const ACTIVE_TIMED_STATES = new Set([
@@ -70,7 +97,13 @@ export const ACTIVE_TIMED_STATES = new Set([
   'AWAITING_BLOCK_REACTION',
   'AWAITING_LOSE_INFLUENCE',
   'AWAITING_EXCHANGE',
+  'AWAITING_EXAMINE_TARGET',
+  'AWAITING_EXAMINE_DECISION',
 ]);
+
+export function getRolesForMode(mode = 'classic') {
+  return mode === 'inquisitor' ? INQUISITOR_ROLES : CLASSIC_ROLES;
+}
 
 export function shuffle(array) {
   const arr = [...array];
@@ -81,9 +114,10 @@ export function shuffle(array) {
   return arr;
 }
 
-export function createDeck() {
+export function createDeck(mode = 'classic') {
   const deck = [];
-  for (const role of ROLES) {
+  const activeRoles = getRolesForMode(mode);
+  for (const role of activeRoles) {
     for (let i = 0; i < 3; i++) {
       deck.push(role);
     }

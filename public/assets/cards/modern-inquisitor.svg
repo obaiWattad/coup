@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 840" role="img" aria-label="Inquisitor">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="38%" r="68%">
+      <stop offset="0%" stop-color="#0f766e" stop-opacity="0.72"/>
+      <stop offset="38%" stop-color="#0b2429" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#05080f"/>
+    </radialGradient>
+    <radialGradient id="eyeCore" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="28%" stop-color="#2dd4bf"/>
+      <stop offset="68%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#042f2e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldTrim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="50%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="hoodGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="55%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <linearGradient id="maskGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="50%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#0a2e33"/>
+    </linearGradient>
+    <linearGradient id="tealBeam" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#5eead4" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#14b8a6" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="10" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="24"/>
+    </filter>
+  </defs>
+
+  <rect width="600" height="840" fill="url(#bgGlow)"/>
+
+  <!-- Cyber lattice grid -->
+  <g stroke="#14b8a6" stroke-opacity="0.14" stroke-width="1">
+    <line x1="0" y1="140" x2="600" y2="140"/>
+    <line x1="0" y1="280" x2="600" y2="280"/>
+    <line x1="0" y1="420" x2="600" y2="420"/>
+    <line x1="0" y1="560" x2="600" y2="560"/>
+    <line x1="120" y1="0" x2="120" y2="840"/>
+    <line x1="300" y1="0" x2="300" y2="840"/>
+    <line x1="480" y1="0" x2="480" y2="840"/>
+  </g>
+
+  <!-- Halo / surveillance ring -->
+  <g transform="translate(300,315)">
+    <circle r="210" fill="none" stroke="url(#goldTrim)" stroke-opacity="0.22" stroke-width="2" stroke-dasharray="10 14"/>
+    <circle r="176" fill="none" stroke="#2dd4bf" stroke-opacity="0.32" stroke-width="1.5"/>
+    <circle r="154" fill="none" stroke="#fbbf24" stroke-opacity="0.16" stroke-width="6" stroke-dasharray="2 22"/>
+    <path d="M-240 0 L240 0" stroke="#2dd4bf" stroke-opacity="0.15" stroke-width="1"/>
+    <circle r="115" fill="#14b8a6" fill-opacity="0.2" filter="url(#softGlow)"/>
+  </g>
+
+  <!-- Overhead light cone -->
+  <polygon points="300,40 120,760 480,760" fill="url(#tealBeam)"/>
+
+  <!-- Shoulders & High Collar Mantle -->
+  <path d="M55,840 L95,595 Q160,520 230,505 L300,525 L370,505 Q440,520 505,595 L545,840 Z" fill="url(#hoodGrad)" stroke="#1e293b" stroke-width="2"/>
+  <!-- Gold armor chevrons -->
+  <path d="M128,590 L242,540 L262,645 L180,840 L102,840 Z" fill="#0d1b2a" stroke="url(#goldTrim)" stroke-width="2.5" stroke-opacity="0.78"/>
+  <path d="M472,590 L358,540 L338,645 L420,840 L498,840 Z" fill="#0d1b2a" stroke="url(#goldTrim)" stroke-width="2.5" stroke-opacity="0.78"/>
+  <!-- Inner teal circuit lines -->
+  <path d="M195,620 L238,690 L220,810" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-opacity="0.55"/>
+  <path d="M405,620 L362,690 L380,810" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-opacity="0.55"/>
+
+  <!-- High collar -->
+  <path d="M170,480 L215,585 L300,620 L385,585 L430,480 L392,430 L300,468 L208,430 Z" fill="#09131e" stroke="url(#goldTrim)" stroke-width="3"/>
+
+  <!-- Hood silhouette -->
+  <path d="M300,118 C178,132 135,260 148,435 L195,520 L300,565 L405,520 L452,435 C465,260 422,132 300,118 Z" fill="url(#hoodGrad)" stroke="url(#goldTrim)" stroke-width="2.5"/>
+  <!-- Inner dark void -->
+  <path d="M300,158 C208,175 182,272 195,418 L242,492 L300,518 L358,492 L405,418 C418,272 392,175 300,158 Z" fill="#030712"/>
+
+  <!-- Gilded cyber half-mask -->
+  <path d="M214,320 L300,290 L386,320 L372,442 L300,502 L228,442 Z" fill="url(#maskGrad)" stroke="url(#goldTrim)" stroke-width="3"/>
+  <path d="M235,388 L300,425 L365,388" fill="none" stroke="url(#goldTrim)" stroke-width="2" stroke-opacity="0.8"/>
+  <path d="M300,290 L300,502" stroke="#14b8a6" stroke-width="1.5" stroke-opacity="0.45"/>
+
+  <!-- Glowing Ocular Sigil (Visor Eye) -->
+  <g transform="translate(300,335)" filter="url(#glow)">
+    <path d="M-84,0 Q0,-56 84,0 Q0,56 -84,0 Z" fill="#042f2e" stroke="url(#goldTrim)" stroke-width="4"/>
+    <circle r="31" fill="url(#eyeCore)"/>
+    <ellipse rx="8" ry="24" fill="#020617"/>
+    <circle cx="-7" cy="-9" r="5" fill="#fef9c3"/>
+    <path d="M-110,0 L-90,0 M90,0 L110,0" stroke="#5eead4" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- Forehead crest -->
+  <polygon points="300,185 322,235 300,275 278,235" fill="url(#goldTrim)"/>
+  <polygon points="300,202 310,235 300,256 290,235" fill="#14b8a6"/>
+
+  <!-- Chest Eye Medallion -->
+  <g transform="translate(300,660)" filter="url(#glow)">
+    <polygon points="0,-54 48,0 0,54 -48,0" fill="#042f2e" stroke="url(#goldTrim)" stroke-width="3.5"/>
+    <path d="M-32,0 Q0,-22 32,0 Q0,22 -32,0 Z" fill="#14b8a6" fill-opacity="0.75" stroke="#fde68a" stroke-width="2"/>
+    <circle r="10" fill="#fef3c7"/>
+    <circle r="4.5" fill="#042f2e"/>
+  </g>
+
+  <!-- Floating shards -->
+  <g fill="#5eead4" fill-opacity="0.65">
+    <polygon points="96,245 106,260 96,275 86,260"/>
+    <polygon points="502,210 510,222 502,234 494,222"/>
+    <polygon points="118,465 124,474 118,483 112,474" fill="#fde68a"/>
+    <polygon points="484,485 492,496 484,507 476,496" fill="#fde68a"/>
+  </g>
+</svg>

@@ -2,7 +2,7 @@
  * COUP Online — FX Director
  * Coordinates state-event diffs with GPU primitives, callouts, and Yu-Gi-Oh! duel showdowns.
  */
-import { ROLE_META, ACTION_META, roleLabel, getRoleCardSrc } from '../shared/roles.js';
+import { ROLE_META, ACTION_META, ROYAL_DECREES, roleLabel, getRoleCardSrc } from '../shared/roles.js';
 import {
   getCenterRect,
   getTreasuryRect,
@@ -295,9 +295,62 @@ export class CoupFXEngine {
         } else if (ev.actionId === 'exchange') {
           if (actorRect) this.launchActionTrail(actorRect, treasury, 'exchange');
           this.burstSparks(this.getCenterRect(), act.accent || '#a3e635', 8);
+        } else if (ev.actionId === 'examine') {
+          if (actorRect && targetRect) this.launchActionTrail(actorRect, targetRect, 'steal');
+          this.pulseTarget(ev.targetId, myPlayerId, 'fx-shield');
+          this.enqueueDuel({
+            variant: 'summon',
+            accent: '#14b8a6',
+            role: 'inquisitor',
+            cardStyle,
+            eyebrow: ar ? '👁️ فحص سري!' : '👁️ Examine!',
+            actorName,
+            actorColor,
+            targetName,
+            targetColor,
+            arrow,
+            impact: ar ? `يفحص بطاقة من ${targetName}` : `Inspecting ${targetName}'s card`,
+            sparks: 12,
+            duration: 1350,
+            lang,
+            tone: 'cyan',
+          });
         } else if (ev.actionId === 'foreign_aid') {
           this.burstSparks(this.getCenterRect(), act.accent || '#fbbf24', 8);
         }
+        break;
+      }
+
+      case 'royal_decree': {
+        const decreeMeta = ROYAL_DECREES[ev.decreeId];
+        if (decreeMeta) {
+          this.showCallout(
+            decreeMeta.icon,
+            ar ? `مرسوم: ${decreeMeta.ar}` : `Decree: ${decreeMeta.en}`,
+            ar ? decreeMeta.descAr : decreeMeta.descEn,
+            'gold'
+          );
+          this.burstSparks(this.getCenterRect(), decreeMeta.color || '#fbbf24', 18);
+        }
+        if (sfx && typeof sfx.playForEvent !== 'function') {
+          sfx.royalDecree?.();
+        }
+        break;
+      }
+
+      case 'examine_resolved': {
+        this.showCallout(
+          '👁️',
+          actorName,
+          ev.forcedSwap
+            ? ar
+              ? `أجبر ${targetName} على تبديل بطاقته!`
+              : `Forced ${targetName} to swap!`
+            : ar
+            ? `سمح لـ ${targetName} بإبقاء بطاقته`
+            : `Let ${targetName} keep the card`,
+          'cyan'
+        );
         break;
       }
 

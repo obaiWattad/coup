@@ -1,4 +1,4 @@
-import { escapeHtml } from '../shared/roles.js';
+import { escapeHtml, BOT_PERSONALITIES } from '../shared/roles.js';
 import { t } from '../shared/i18n.js';
 import { soundEngine } from '../audio/soundEngine.js';
 import { store, el } from './store.js';
@@ -48,7 +48,8 @@ export function renderLobby(state, actions = {}) {
   if (hostControls) hostControls.style.display = isHost ? 'flex' : 'none';
   updateLobbyHostStatus();
 
-  const timerSec = (state.settings && state.settings.turnTimerSec) || 0;
+  const settings = state.settings || {};
+  const timerSec = settings.turnTimerSec || 0;
   document.querySelectorAll('#lobby-timer-selector .timer-chip').forEach((chip) => {
     const val = Number(chip.getAttribute('data-timer-sec'));
     chip.classList.toggle('active', val === timerSec);
@@ -56,6 +57,38 @@ export function renderLobby(state, actions = {}) {
     if (val === 0) chip.textContent = store.lang === 'ar' ? 'بدون' : 'Off';
     else chip.textContent = store.lang === 'ar' ? `${val}ث` : `${val}s`;
   });
+
+  const mode = settings.mode || 'classic';
+  document.querySelectorAll('#lobby-mode-selector .setting-chip').forEach((chip) => {
+    chip.classList.toggle('active', chip.getAttribute('data-mode') === mode);
+    chip.disabled = !isHost;
+  });
+
+  const decrees = settings.royalDecrees ? '1' : '0';
+  document.querySelectorAll('#lobby-decrees-selector .setting-chip').forEach((chip) => {
+    chip.classList.toggle('active', chip.getAttribute('data-decrees') === decrees);
+    chip.disabled = !isHost;
+  });
+
+  const seriesRounds = Number(settings.seriesRounds) || 1;
+  document.querySelectorAll('#lobby-series-selector .setting-chip').forEach((chip) => {
+    chip.classList.toggle('active', Number(chip.getAttribute('data-series')) === seriesRounds);
+    chip.disabled = !isHost;
+  });
+
+  const specBar = el('lobby-spectators-bar');
+  if (specBar) {
+    const specs = state.spectators || [];
+    if (specs.length > 0) {
+      specBar.style.display = 'flex';
+      specBar.innerHTML =
+        `<span>👁️ ${store.lang === 'ar' ? 'مشاهدون:' : 'Spectators:'}</span> ` +
+        specs.map((s) => `<span class="spectator-count-pill">${escapeHtml(s.name)}</span>`).join('');
+    } else {
+      specBar.style.display = 'none';
+      specBar.innerHTML = '';
+    }
+  }
 
   const startBtn = el('btn-start-game');
   if (startBtn) {
@@ -74,15 +107,22 @@ export function renderLobby(state, actions = {}) {
     .map((p, idx) => {
       const isMe = p.id === store.myPlayerId;
       const isRoomHost = p.id === state.hostId;
+      const pers = p.isBot && p.botPersonality ? BOT_PERSONALITIES[p.botPersonality] : null;
+      const persBadge = pers
+        ? `<span class="bot-personality-pill" style="--pers-color:${pers.color};">${pers.icon} ${
+            store.lang === 'ar' ? pers.ar : pers.en
+          }</span>`
+        : '';
       return `
         <div class="lobby-player-row">
           <div class="lobby-player-info">
             <div class="player-avatar-dot" style="background: ${p.color};">${idx + 1}</div>
             <div>
-              <div style="font-weight: 800; font-size: 0.96rem;">
-                ${escapeHtml(p.name)}
+              <div style="font-weight: 800; font-size: 0.96rem; display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;">
+                <span>${escapeHtml(p.name)}</span>
                 ${isMe ? `<span style="color: #38bdf8; font-size: 0.78rem;">(${store.lang === 'ar' ? 'أنت' : 'You'})</span>` : ''}
                 ${isRoomHost ? `<span style="color: #fbbf24; font-size: 0.78rem;">👑</span>` : ''}
+                ${persBadge}
               </div>
             </div>
           </div>
