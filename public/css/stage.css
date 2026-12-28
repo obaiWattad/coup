@@ -1,0 +1,1066 @@
+/* ================= 3. CENTER STAGE (REACTION OR YOUR TURN ACTIONS) ================= */
+.center-stage-area {
+  min-height: 20px;
+}
+
+.turn-actions-panel {
+  background: rgba(17, 24, 39, 0.92);
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  border-radius: 18px;
+  padding: 1rem 1.15rem;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+.turn-actions-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: var(--gold);
+  margin-bottom: 0.75rem;
+}
+
+.target-hint-pill {
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid #ef4444;
+  color: #fca5a5;
+  padding: 0.2rem 0.65rem;
+  border-radius: 99px;
+  font-size: 0.82rem;
+}
+
+.actions-clean-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 0.55rem;
+}
+
+.action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.65rem 0.5rem;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(30, 41, 59, 0.8);
+  color: #fff;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  text-align: center;
+}
+
+.action-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: rgba(51, 65, 85, 0.95);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.action-btn:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.action-btn.role-duke { border-bottom: 4px solid var(--color-duke); }
+.action-btn.role-assassin { border-bottom: 4px solid #94a3b8; }
+.action-btn.role-captain { border-bottom: 4px solid var(--color-captain); }
+.action-btn.role-ambassador { border-bottom: 4px solid var(--color-ambassador); }
+.action-btn.role-general { border-bottom: 4px solid var(--gold); }
+
+.action-btn-name {
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.action-btn-badge {
+  font-size: 0.76rem;
+  color: #cbd5e1;
+  font-weight: 700;
+}
+
+/* Reaction Prompt Box */
+.reaction-panel {
+  background: rgba(15, 23, 42, 0.95);
+  border: 2px solid #f59e0b;
+  border-radius: 16px;
+  padding: 1rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.75rem;
+}
+
+.reaction-buttons-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.react-btn {
+  padding: 0.65rem 1.15rem;
+  border-radius: 11px;
+  border: none;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.react-btn.pass { background: #10b981; color: #052e16; }
+.react-btn.challenge { background: #ef4444; color: #fff; }
+.react-btn.block { background: #8b5cf6; color: #fff; }
+
+.react-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.action-btn {
+  position: relative;
+}
+
+.action-btn.in-hand-action {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.42);
+}
+
+.action-btn.coup-ready {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+.in-hand-pill {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 5px;
+  font-size: 0.62rem;
+  font-weight: 900;
+  color: #6ee7b7;
+  background: rgba(6, 78, 59, 0.78);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  border-radius: 99px;
+  padding: 0.04rem 0.32rem;
+  line-height: 1.3;
+}
+
+.must-coup-banner {
+  grid-column: 1 / -1;
+  background: rgba(220, 38, 38, 0.22);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+  border-radius: 10px;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-align: center;
+  margin-bottom: 0.15rem;
+}
+
+/* Inline Target Picker */
+.target-picker-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.target-picker-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #fca5a5;
+  text-align: center;
+}
+
+.target-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.5rem;
+}
+
+.target-choice-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  border: 1.5px solid rgba(239, 68, 68, 0.5);
+  background: rgba(127, 29, 29, 0.28);
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.target-choice-btn:hover {
+  background: rgba(185, 28, 28, 0.45);
+  border-color: #f87171;
+  transform: translateY(-1px);
+}
+
+.target-choice-btn:active {
+  transform: scale(0.98);
+}
+
+.target-choice-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.target-choice-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  color: #fde68a;
+  flex-shrink: 0;
+}
+
+.target-cancel-btn {
+  width: 100%;
+  padding: 0.62rem 0.9rem;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.target-cancel-btn:hover {
+  background: rgba(51, 65, 85, 0.95);
+}
+
+/* In-stage Loss Influence Picker */
+.loss-picker-grid {
+  display: flex;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+}
+
+.loss-card-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.loss-confirm-btn {
+  padding: 0.5rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid rgba(248, 113, 113, 0.65);
+  background: rgba(220, 38, 38, 0.88);
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.loss-confirm-btn:active {
+  transform: scale(0.97);
+}
+
+/* Calm Waiting Card */
+.waiting-turn-card {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 0.95rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.4rem;
+}
+
+.waiting-turn-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.waiting-pulse-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.7);
+  animation: pulseDot 1.3s ease-in-out infinite;
+}
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 0.45; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.waiting-turn-sub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  max-width: 92%;
+}
+
+.react-btn.has-card {
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.85), 0 4px 14px rgba(139, 92, 246, 0.4);
+}
+
+.react-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ================= THEME-FX: STAGE BUTTONS, TIMER, TRACKER, SPOTLIGHT, PODIUM & ARENA ================= */
+.action-btn,
+.react-btn,
+.target-choice-btn,
+.loss-confirm-btn {
+  transition: transform 120ms var(--ease-out), background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out), box-shadow 180ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+
+.action-btn:active:not(:disabled),
+.react-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .action-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.36);
+  }
+}
+
+/* ================= PHASE COUNTDOWN TIMER BAR ================= */
+.phase-timer-track {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 10px;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  display: none;
+}
+
+.phase-timer-track.active {
+  display: block;
+}
+
+.phase-timer-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #fbbf24, #f59e0b);
+  transform-origin: left center;
+  transform: scaleX(1);
+  transition: transform 250ms linear, background-color 220ms ease;
+}
+
+[dir="rtl"] .phase-timer-fill {
+  transform-origin: right center;
+}
+
+.phase-timer-fill.warning {
+  background: linear-gradient(90deg, #f97316, #ef4444);
+}
+
+/* ================= COURT CARD TRACKER POPOVER ================= */
+.card-tracker-wrap {
+  position: relative;
+}
+
+.card-tracker-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  width: 248px;
+  background: #0c1221;
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  border-radius: 14px;
+  padding: 0.65rem 0.75rem;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.78);
+  display: none;
+  flex-direction: column;
+  gap: 0.45rem;
+  z-index: 90;
+}
+
+.card-tracker-popover.open {
+  display: flex;
+  animation: popReveal 160ms var(--ease-out);
+}
+
+@keyframes popReveal {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.tracker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--gold-bright);
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tracker-role-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.tracker-role-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.tracker-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.tracker-pip {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.tracker-pip.alive {
+  background: var(--pip-color, #fbbf24);
+  box-shadow: 0 0 6px var(--pip-color, #fbbf24);
+}
+
+.tracker-pip.dead {
+  background: rgba(100, 116, 139, 0.25);
+  border-color: rgba(239, 68, 68, 0.55);
+  position: relative;
+}
+
+.tracker-pip.dead::after {
+  content: '';
+  position: absolute;
+  inset: 4px -1px;
+  height: 1.5px;
+  background: #f87171;
+  transform: rotate(-45deg);
+}
+
+.tracker-count {
+  min-width: 24px;
+  text-align: end;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.tracker-note {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-align: center;
+  padding-top: 0.25rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* ================= LIVE ACTION SPOTLIGHT BAR ================= */
+.action-spotlight-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.52rem 0.85rem;
+  border-radius: 13px;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.12), rgba(15, 23, 42, 0.92) 48%, rgba(23, 32, 54, 0.92));
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
+  font-size: 0.84rem;
+}
+
+.action-spotlight-bar.visible {
+  display: flex;
+}
+
+.action-spotlight-bar.tone-danger {
+  border-color: rgba(239, 68, 68, 0.45);
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.14), rgba(15, 23, 42, 0.92) 52%);
+}
+.action-spotlight-bar.tone-violet {
+  border-color: rgba(168, 85, 247, 0.45);
+  background: linear-gradient(90deg, rgba(168, 85, 247, 0.14), rgba(15, 23, 42, 0.92) 52%);
+}
+.action-spotlight-bar.tone-cyan {
+  border-color: rgba(56, 189, 248, 0.42);
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.13), rgba(15, 23, 42, 0.92) 52%);
+}
+.action-spotlight-bar.tone-mint {
+  border-color: rgba(16, 185, 129, 0.42);
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.13), rgba(15, 23, 42, 0.92) 52%);
+}
+.action-spotlight-bar.tone-muted {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.92), rgba(23, 32, 54, 0.9));
+}
+
+.spotlight-flow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+  font-weight: 800;
+}
+
+.spotlight-actor {
+  color: #f8fafc;
+}
+
+.spotlight-arrow {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.spotlight-action-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.14rem 0.55rem;
+  border-radius: 99px;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.38);
+  color: var(--gold-bright);
+  font-size: 0.78rem;
+}
+
+.spotlight-action-pill.tone-danger {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}
+
+.spotlight-action-pill.tone-violet {
+  background: rgba(168, 85, 247, 0.22);
+  border-color: rgba(192, 132, 252, 0.5);
+  color: #e9d5ff;
+}
+
+.spotlight-action-pill.tone-cyan {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(125, 211, 252, 0.45);
+  color: #bae6fd;
+}
+
+.spotlight-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+/* ================= VICTORY PODIUM ================= */
+.victory-podium {
+  border-color: rgba(251, 191, 36, 0.75) !important;
+  background: linear-gradient(180deg, rgba(30, 27, 46, 0.96), rgba(15, 23, 42, 0.96)) !important;
+  box-shadow: 0 0 38px rgba(251, 191, 36, 0.18);
+  gap: 0.85rem;
+}
+
+.podium-crown {
+  font-size: 2.1rem;
+  line-height: 1;
+}
+
+.podium-title {
+  font-size: 1.28rem;
+  font-weight: 900;
+  color: var(--gold-bright);
+}
+
+.podium-cards-row {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.podium-cards-row .coup-card.mini {
+  width: 78px;
+  max-height: none;
+  aspect-ratio: 2.5 / 3.5;
+}
+
+.podium-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.podium-stat-box {
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 11px;
+  padding: 0.45rem 0.35rem;
+  text-align: center;
+}
+
+.podium-stat-val {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--gold-bright);
+}
+
+.podium-stat-lbl {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.podium-leaderboard {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.podium-leader-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.32rem 0.6rem;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.55);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* ================= CLAIMED CARD SHOWCASE IN REACTIONS & ACTION THUMBNAILS ================= */
+.reaction-hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  width: 100%;
+}
+
+.reaction-claimed-card {
+  position: relative;
+  width: 92px;
+  height: 128px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0b0f19;
+  border: 2.5px solid var(--gold);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65);
+  flex-shrink: 0;
+  cursor: pointer;
+  animation: reactionCardPop 220ms var(--ease-out);
+  transition: transform 160ms var(--ease-out);
+}
+
+.reaction-claimed-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.reaction-claimed-card.role-duke {
+  border-color: var(--color-duke);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65), 0 0 18px rgba(217, 70, 239, 0.35);
+}
+.reaction-claimed-card.role-assassin {
+  border-color: #ef4444;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65), 0 0 18px rgba(239, 68, 68, 0.35);
+}
+.reaction-claimed-card.role-captain {
+  border-color: var(--color-captain);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65), 0 0 18px rgba(56, 189, 248, 0.35);
+}
+.reaction-claimed-card.role-ambassador {
+  border-color: var(--color-ambassador);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65), 0 0 18px rgba(163, 230, 53, 0.3);
+}
+.reaction-claimed-card.role-contessa {
+  border-color: var(--color-contessa);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65), 0 0 18px rgba(239, 68, 68, 0.38);
+}
+
+.reaction-claimed-card.is-blocking-card {
+  border-color: #a855f7;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65), 0 0 22px rgba(168, 85, 247, 0.45);
+}
+
+.reaction-shield-badge {
+  position: absolute;
+  top: 4px;
+  inset-inline-start: 4px;
+  font-size: 0.85rem;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(192, 132, 252, 0.7);
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.reaction-card-pill {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  padding: 0.22rem 0.25rem;
+  background: rgba(8, 11, 19, 0.9);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reaction-emblem-tile {
+  width: 72px;
+  height: 96px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  background: linear-gradient(160deg, rgba(251, 191, 36, 0.22), rgba(15, 23, 42, 0.94));
+  border: 2px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5);
+}
+
+.reaction-emblem-icon {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.reaction-emblem-sub {
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: var(--gold-bright);
+}
+
+.reaction-hero-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+  gap: 0.32rem;
+  min-width: 0;
+  flex: 1;
+  max-width: 280px;
+}
+
+.reaction-hero-title {
+  font-weight: 900;
+  font-size: 0.98rem;
+  line-height: 1.32;
+  color: #fbbf24;
+}
+
+.reaction-hero-sub {
+  font-size: 0.76rem;
+  color: #cbd5e1;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+@keyframes reactionCardPop {
+  from { opacity: 0.6; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.react-btn.block {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.btn-role-thumb {
+  width: 22px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  flex-shrink: 0;
+}
+
+.action-btn.has-role-thumb {
+  align-items: stretch;
+  text-align: start;
+}
+
+.action-btn-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.action-role-thumb {
+  width: 28px;
+  height: 38px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+
+.action-btn-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  flex: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .reaction-claimed-card:hover {
+    transform: translateY(-3px) scale(1.03);
+  }
+}
+
+/* ================= PERSISTENT CENTER ARENA ACTIVE CARD ================= */
+.reaction-stage-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  width: 100%;
+}
+
+.reaction-stage-stack .reaction-panel {
+  width: 100%;
+  max-width: 520px;
+}
+
+.arena-card-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 950px;
+}
+
+.arena-active-card {
+  position: relative;
+  width: 146px;
+  height: 204px;
+  border-radius: 15px;
+  overflow: hidden;
+  background: #0b0f19;
+  border: 3px solid var(--gold);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72), 0 0 26px rgba(251, 191, 36, 0.35);
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transition: transform 180ms var(--ease-out);
+}
+
+.arena-active-card.animate-summon {
+  animation: arenaCardSlam 340ms var(--ease-out) forwards;
+}
+
+@keyframes arenaCardSlam {
+  0% { opacity: 0.4; transform: translateY(22px) rotateY(-42deg) scale(0.84); }
+  65% { opacity: 1; transform: translateY(-4px) rotateY(6deg) scale(1.04); }
+  100% { opacity: 1; transform: translateY(0) rotateY(0deg) scale(1); }
+}
+
+.arena-active-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.arena-active-card.role-duke {
+  border-color: var(--color-duke);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72), 0 0 30px rgba(217, 70, 239, 0.48);
+}
+.arena-active-card.role-assassin {
+  border-color: #ef4444;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72), 0 0 30px rgba(239, 68, 68, 0.5);
+}
+.arena-active-card.role-captain {
+  border-color: var(--color-captain);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72), 0 0 30px rgba(56, 189, 248, 0.48);
+}
+.arena-active-card.role-ambassador {
+  border-color: var(--color-ambassador);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72), 0 0 30px rgba(163, 230, 53, 0.44);
+}
+.arena-active-card.role-contessa {
+  border-color: var(--color-contessa);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72), 0 0 30px rgba(239, 68, 68, 0.48);
+}
+.arena-active-card.is-blocking-card {
+  border-color: #a855f7;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72), 0 0 34px rgba(168, 85, 247, 0.58);
+}
+
+.arena-card-pill {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  padding: 0.3rem 0.4rem;
+  background: linear-gradient(180deg, rgba(8, 11, 19, 0.42), rgba(8, 11, 19, 0.94));
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 900;
+  text-align: center;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.arena-card-aura,
+.arena-shield-ring {
+  position: absolute;
+  inset: -16px;
+  border-radius: 22px;
+  border: 2.5px solid rgba(251, 191, 36, 0.75);
+  pointer-events: none;
+  opacity: 0;
+  animation: arenaAuraPulse 700ms var(--ease-out) forwards;
+}
+
+.arena-shield-ring {
+  border-color: rgba(192, 132, 252, 0.9);
+  box-shadow: inset 0 0 24px rgba(168, 85, 247, 0.55);
+}
+
+@keyframes arenaAuraPulse {
+  0% { opacity: 0.95; transform: scale(0.92); }
+  100% { opacity: 0; transform: scale(1.22); }
+}
+
+.arena-card-sheen {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(115deg, transparent 36%, rgba(255, 255, 255, 0.36) 50%, transparent 64%);
+  transform: translateX(-110%);
+  animation: duelSheenSweep 680ms var(--ease-out) 120ms forwards;
+  pointer-events: none;
+}
+
+.arena-slash-flash {
+  position: absolute;
+  top: 48%;
+  left: -25%;
+  width: 150%;
+  height: 7px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, #ef4444 20%, #fff 50%, #ef4444 80%, transparent);
+  box-shadow: 0 0 20px #ef4444;
+  transform: rotate(-32deg) scaleX(0.2);
+  opacity: 0;
+  animation: duelSlashFlash 440ms var(--ease-out) 140ms forwards;
+  pointer-events: none;
+}
+
+.arena-emblem-card {
+  position: relative;
+  width: 124px;
+  height: 168px;
+  border-radius: 15px;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(251, 191, 36, 0.34), transparent 65%),
+    linear-gradient(160deg, #1b2238 0%, #090d1a 100%);
+  border: 3px solid rgba(251, 191, 36, 0.72);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65), 0 0 26px rgba(251, 191, 36, 0.28);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.6rem;
+  text-align: center;
+}
+
+.arena-emblem-card.animate-summon {
+  animation: arenaCardSlam 340ms var(--ease-out) forwards;
+}
+
+.arena-emblem-icon {
+  font-size: 2.8rem;
+  line-height: 1;
+}
+
+.arena-emblem-title {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #fef3c7;
+}
+
+.arena-emblem-sub {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .arena-active-card:hover {
+    transform: translateY(-4px) scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-tracker-popover.open,
+  .reaction-claimed-card,
+  .arena-active-card,
+  .arena-emblem-card,
+  .arena-card-aura,
+  .arena-shield-ring,
+  .arena-card-sheen,
+  .arena-slash-flash {
+    animation: none !important;
+  }
+  .action-btn,
+  .react-btn {
+    transition: opacity 140ms linear, background-color 140ms linear, border-color 140ms linear !important;
+  }
+  .action-btn:active:not(:disabled),
+  .react-btn:active:not(:disabled) {
+    transform: none !important;
+  }
+}

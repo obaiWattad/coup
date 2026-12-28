@@ -1,0 +1,103 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Orbitron:wght@700;800;900&family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --bg-deep: #0b0f19;
+  --bg-glass-strong: rgba(17, 24, 39, 0.92);
+  --border-glass: rgba(255, 255, 255, 0.12);
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --gold: #fbbf24;
+
+  /* Official Coup Character Signature Colors */
+  --color-duke: #d946ef;
+  --color-assassin: #475569;
+  --color-ambassador: #a3e635;
+  --color-captain: #38bdf8;
+  --color-contessa: #ef4444;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--bg-deep);
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(139, 92, 246, 0.14), transparent 40%),
+    radial-gradient(circle at 80% 85%, rgba(14, 165, 233, 0.12), transparent 40%),
+    linear-gradient(180deg, #080b13 0%, #101726 100%);
+  color: var(--text-main);
+  font-family: 'Cairo', 'Inter', system-ui, sans-serif;
+  overflow-x: hidden;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, a, .coup-card, .player-seat-card, .fan-card {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.starfield {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(1.5px 1.5px at 60px 80px, rgba(255,255,255,0.35), transparent),
+    radial-gradient(1px 1px at 260px 180px, rgba(255,255,255,0.25), transparent),
+    radial-gradient(1.5px 1.5px at 540px 120px, rgba(217,70,239,0.3), transparent);
+  background-size: 700px 350px;
+}
+
+/* ================= THEME-FX: TOKENS & PHASE-REACTIVE AMBIENT GLOW ================= */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --gold-bright: #fde68a;
+  --gold-deep: #d97706;
+  --obsidian-surface: rgba(13, 19, 34, 0.88);
+  --obsidian-elevated: rgba(20, 29, 49, 0.94);
+  --court-rim: rgba(251, 191, 36, 0.18);
+}
+
+/* Phase-reactive ambient tabletop glow */
+body {
+  transition: background-color 280ms var(--ease-out);
+}
+
+body.phase-my-turn .starfield {
+  background-image:
+    radial-gradient(circle at 50% 92%, rgba(251, 191, 36, 0.14), transparent 46%),
+    radial-gradient(1.5px 1.5px at 60px 80px, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1px 1px at 260px 180px, rgba(255, 255, 255, 0.25), transparent),
+    radial-gradient(1.5px 1.5px at 540px 120px, rgba(217, 70, 239, 0.3), transparent);
+}
+
+body.phase-alert .starfield {
+  background-image:
+    radial-gradient(circle at 50% 42%, rgba(239, 68, 68, 0.16), transparent 48%),
+    radial-gradient(1.5px 1.5px at 60px 80px, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1px 1px at 260px 180px, rgba(255, 255, 255, 0.25), transparent),
+    radial-gradient(1.5px 1.5px at 540px 120px, rgba(248, 113, 113, 0.35), transparent);
+}
+
+body.phase-block .starfield {
+  background-image:
+    radial-gradient(circle at 50% 45%, rgba(168, 85, 247, 0.18), transparent 48%),
+    radial-gradient(1.5px 1.5px at 60px 80px, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1px 1px at 260px 180px, rgba(255, 255, 255, 0.25), transparent),
+    radial-gradient(1.5px 1.5px at 540px 120px, rgba(192, 132, 252, 0.35), transparent);
+}
+
+body.phase-exchange .starfield {
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(132, 204, 22, 0.14), transparent 48%),
+    radial-gradient(1.5px 1.5px at 60px 80px, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1px 1px at 260px 180px, rgba(255, 255, 255, 0.25), transparent),
+    radial-gradient(1.5px 1.5px at 540px 120px, rgba(163, 230, 53, 0.3), transparent);
+}
