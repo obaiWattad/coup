@@ -337,6 +337,14 @@
         <strong>🛡️ الصد (Block):</strong>
         <p>يمكن صد بعض الحركات (مثل منع المساعدة الخارجية بالدوق، أو منع السرقة بالقبطان/السفير، أو منع الاغتيال بالكونتيسا). ويمكن أيضاً تحدي اللاعب الذي يقوم بالصد!</p>
       </div>
+      <div class="info-card" style="border-inline-start-color: #ef4444;">
+        <strong>🗡️ قواعد الاغتيال والكونتيسا (مهم):</strong>
+        <ul style="padding-inline-start: 1.2rem; margin-top: 0.3rem;">
+          <li>إذا انكشف خداع <strong>القاتل</strong> بالتحدي: يُلغى الاغتيال وتُعاد له الـ <strong>3 عملات</strong>، ويخسر بطاقة.</li>
+          <li>إذا صدّت <strong>الكونتيسا</strong> الاغتيال بنجاح: تبقى الـ <strong>3 عملات</strong> مخصومة ولا تعود.</li>
+          <li>إذا ادّعى المستهدف <strong>الكونتيسا كذباً</strong> وانكشف بالتحدي: يخسر <strong>بطاقتين</strong> (بطاقة لكشف الكذبة + بطاقة لتنفيذ الاغتيال).</li>
+        </ul>
+      </div>
     `,
     en: `
       <div class="info-card green">
@@ -354,6 +362,14 @@
       <div class="info-card gold">
         <strong>🛡️ Blocking:</strong>
         <p>Foreign Aid, Steal, and Assassinate can be blocked by claiming Duke, Captain/Ambassador, or Contessa. Blocks can also be challenged!</p>
+      </div>
+      <div class="info-card" style="border-inline-start-color: #ef4444;">
+        <strong>🗡️ Assassinate & Contessa Rules:</strong>
+        <ul style="padding-inline-start: 1.2rem; margin-top: 0.3rem;">
+          <li>If an <strong>Assassin</strong> bluff is caught by a challenge: the assassination fails, the <strong>3 coins are refunded</strong>, and the bluffer loses 1 card.</li>
+          <li>If <strong>Contessa</strong> blocks successfully: the <strong>3 coins remain spent</strong>.</li>
+          <li>If a target <strong>bluffs Contessa</strong> and gets caught: they lose <strong>2 cards</strong> (1 for the failed bluff + 1 for the assassination resolving).</li>
+        </ul>
       </div>
     `,
   };
@@ -833,15 +849,16 @@
       return;
     }
 
+    let res = null;
     if (action === 'declare_action')
-      localRoom.declareAction(playerId, payload.actionId, payload.targetId);
-    else if (action === 'pass_reaction') localRoom.passReaction(playerId);
-    else if (action === 'declare_block') localRoom.declareBlock(playerId, payload.claimedRole);
-    else if (action === 'declare_challenge') localRoom.declareChallenge(playerId);
+      res = localRoom.declareAction(playerId, payload.actionId, payload.targetId);
+    else if (action === 'pass_reaction') res = localRoom.passReaction(playerId);
+    else if (action === 'declare_block') res = localRoom.declareBlock(playerId, payload.claimedRole);
+    else if (action === 'declare_challenge') res = localRoom.declareChallenge(playerId);
     else if (action === 'choose_loss')
-      localRoom.chooseInfluenceToLose(playerId, payload.cardIndex);
+      res = localRoom.chooseInfluenceToLose(playerId, payload.cardIndex);
     else if (action === 'complete_exchange')
-      localRoom.completeExchange(playerId, payload.selectedIndices);
+      res = localRoom.completeExchange(playerId, payload.selectedIndices);
     else if (action === 'send_reaction') {
       const p = localRoom.getPlayer(playerId);
       if (p) {
@@ -859,6 +876,7 @@
       }
       return;
     }
+    if (res && res.error) return;
     broadcastLocalRoomState();
   }
 
@@ -1356,12 +1374,18 @@
           </div>
         `;
 
+        let lossSubmitted = false;
         container.querySelectorAll('[data-loss-index], [data-loss-btn-index]').forEach((node) => {
           node.addEventListener('click', () => {
+            if (lossSubmitted) return;
             const raw =
               node.getAttribute('data-loss-btn-index') ?? node.getAttribute('data-loss-index');
             const idx = parseInt(raw, 10);
             if (!Number.isNaN(idx)) {
+              lossSubmitted = true;
+              container.querySelectorAll('.loss-confirm-btn').forEach((b) => {
+                b.disabled = true;
+              });
               triggerHaptic([20, 30, 20]);
               sendGameCommand('choose_loss', { cardIndex: idx });
             }
@@ -1470,7 +1494,8 @@
         ? me.influences.filter((i) => !i.revealed).map((i) => i.role)
         : [];
 
-      const canChallenge = canIReact && spec.challengeable && act.actorId !== myPlayerId;
+      const canChallenge =
+        canIReact && spec.challengeable && !act.challengeResolved && act.actorId !== myPlayerId;
       const canBlock =
         canIReact &&
         spec.blockableBy.length > 0 &&
@@ -1482,7 +1507,7 @@
               const rMeta = ROLE_META[role];
               const hasRole = myUnrevealedRoles.includes(role);
               return `
-                <button class="react-btn block btn-do-block ${hasRole ? 'has-card' : ''}" data-block-role="${role}">
+                <button class="react-btn block btn-do-block ${hasRole ? 'has-card' : ''}" data-block-role="${role}" ${haveIPassed ? 'disabled' : ''}>
                   🛡️ ${lang === 'ar' ? `صد بـ ${rMeta.ar}` : `Block (${rMeta.en})`}${hasRole ? ' ✓' : ''}
                 </button>
               `;
@@ -1497,6 +1522,11 @@
               lang === 'ar' ? 'مرروا' : 'passed'
             }</span>`
           : '';
+      const provenBadge = act.challengeResolved
+        ? `<span class="reaction-progress-pill" style="color:#6ee7b7; border-color:rgba(16,185,129,0.5);">✅ ${
+            lang === 'ar' ? 'تم إثبات البطاقة — يمكنك الصد أو السماح' : 'Role proven — you may Block or Allow'
+          }</span>`
+        : '';
 
       container.innerHTML = `
         <div class="reaction-panel" ${isTargetedMe ? 'style="border-color: #ef4444;"' : ''}>
@@ -1505,6 +1535,7 @@
               ? `<span class="target-alert-badge">⚠️ ${lang === 'ar' ? 'أنت المستهدف!' : 'You are targeted!'}</span>`
               : ''
           }
+          ${provenBadge}
           <div style="font-weight: 900; font-size: 1rem; color: #fbbf24;">
             ${
               lang === 'ar'
@@ -1534,7 +1565,7 @@
                   </button>
                   ${
                     canChallenge
-                      ? `<button class="react-btn challenge" id="btn-challenge-action">
+                      ? `<button class="react-btn challenge" id="btn-challenge-action" ${haveIPassed ? 'disabled' : ''}>
                            🚨 ${lang === 'ar' ? 'تحدي (كذاب)!' : 'Challenge!'}
                          </button>`
                       : ''
@@ -1551,9 +1582,17 @@
         </div>
       `;
 
+      const disableAllReactBtns = () => {
+        container.querySelectorAll('.react-btn').forEach((btn) => {
+          btn.disabled = true;
+        });
+      };
+
       const passBtn = el('btn-pass-reaction');
       if (passBtn) {
         passBtn.addEventListener('click', () => {
+          if (passBtn.disabled) return;
+          disableAllReactBtns();
           triggerHaptic(10);
           sendGameCommand('pass_reaction');
         });
@@ -1562,6 +1601,8 @@
       const challBtn = el('btn-challenge-action');
       if (challBtn) {
         challBtn.addEventListener('click', () => {
+          if (challBtn.disabled) return;
+          disableAllReactBtns();
           triggerHaptic(18);
           sendGameCommand('declare_challenge');
         });
@@ -1569,6 +1610,8 @@
 
       container.querySelectorAll('.btn-do-block').forEach((b) => {
         b.addEventListener('click', () => {
+          if (b.disabled) return;
+          disableAllReactBtns();
           triggerHaptic(14);
           sendGameCommand('declare_block', { claimedRole: b.getAttribute('data-block-role') });
         });
@@ -1614,7 +1657,7 @@
                         : 'Accept Block'
                     }
                   </button>
-                  <button class="react-btn challenge" id="btn-challenge-block">
+                  <button class="react-btn challenge" id="btn-challenge-block" ${haveIPassed ? 'disabled' : ''}>
                     🚨 ${lang === 'ar' ? 'تحدي الصد (كذاب)!' : 'Challenge Block!'}
                   </button>
                 </div>
@@ -1628,9 +1671,17 @@
         </div>
       `;
 
+      const disableBlockBtns = () => {
+        container.querySelectorAll('.react-btn').forEach((btn) => {
+          btn.disabled = true;
+        });
+      };
+
       const acceptBtn = el('btn-accept-block');
       if (acceptBtn) {
         acceptBtn.addEventListener('click', () => {
+          if (acceptBtn.disabled) return;
+          disableBlockBtns();
           triggerHaptic(10);
           sendGameCommand('pass_reaction');
         });
@@ -1639,6 +1690,8 @@
       const challBlkBtn = el('btn-challenge-block');
       if (challBlkBtn) {
         challBlkBtn.addEventListener('click', () => {
+          if (challBlkBtn.disabled) return;
+          disableBlockBtns();
           triggerHaptic(18);
           sendGameCommand('declare_challenge');
         });

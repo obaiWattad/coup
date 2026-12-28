@@ -229,6 +229,9 @@
     }
 
     startGame() {
+      if (this.state !== 'LOBBY' && this.state !== 'GAME_OVER') {
+        return { error: 'GAME_ALREADY_IN_PROGRESS' };
+      }
       if (this.players.length < 2) {
         return { error: 'NEED_AT_LEAST_2_PLAYERS' };
       }
@@ -363,6 +366,8 @@
         targetId: target ? target.id : null,
         claimedRole: spec.claimedRole,
         costPaid: spec.cost,
+        challengeResolved: false,
+        lostCardPlayerIds: [],
       };
       this.passedPlayerIds = [];
 
@@ -421,12 +426,21 @@
       if (!this.pendingAction) return [];
       const spec = ACTIONS[this.pendingAction.type];
       const aliveOthers = this.getAlivePlayers().filter((p) => p.id !== this.pendingAction.actorId);
+      if (this.pendingAction.challengeResolved) {
+        if (spec.blockableBy.length === 0) return [];
+        if (spec.anyPlayerCanBlock) {
+          return aliveOthers.map((p) => p.id);
+        }
+        const target = this.getPlayer(this.pendingAction.targetId);
+        return target && target.alive ? [target.id] : [];
+      }
       if (spec.challengeable || spec.anyPlayerCanBlock) {
         return aliveOthers.map((p) => p.id);
       }
       // Otherwise only target can react
       if (this.pendingAction.targetId) {
-        return [this.pendingAction.targetId];
+        const target = this.getPlayer(this.pendingAction.targetId);
+        return target && target.alive ? [target.id] : [];
       }
       return [];
     }
@@ -463,10 +477,15 @@
         if (eligible.every((id) => this.passedPlayerIds.includes(id))) {
           const blocker = this.getPlayer(this.pendingBlock.blockerId);
           const actor = this.getPlayer(this.pendingAction.actorId);
+          const isAssassinate = this.pendingAction && this.pendingAction.type === 'assassinate';
           this.addLog({
             type: 'block_success',
-            en: `🛡️ ${blocker.name}'s block (${this.pendingBlock.claimedRole.toUpperCase()}) succeeded! ${actor.name}'s action is stopped.`,
-            ar: `🛡️ نجح صد ${blocker.name} (${roleAr(this.pendingBlock.claimedRole)})! تم إيقاف حركة ${actor.name}.`,
+            en: isAssassinate
+              ? `🛡️ ${blocker.name}'s block (${this.pendingBlock.claimedRole.toUpperCase()}) succeeded! ${actor.name}'s assassination is stopped (3 coins remain spent).`
+              : `🛡️ ${blocker.name}'s block (${this.pendingBlock.claimedRole.toUpperCase()}) succeeded! ${actor.name}'s action is stopped.`,
+            ar: isAssassinate
+              ? `🛡️ نجح صد ${blocker.name} (${roleAr(this.pendingBlock.claimedRole)})! تم إيقاف اغتيال ${actor.name} وخسِر الـ 3 عملات.`
+              : `🛡️ نجح صد ${blocker.name} (${roleAr(this.pendingBlock.claimedRole)})! تم إيقاف حركة ${actor.name}.`,
           });
           this.advanceTurn();
           return { ok: true };
@@ -484,6 +503,9 @@
       const blocker = this.getPlayer(blockerId);
       if (!blocker || !blocker.alive || blocker.id === this.pendingAction.actorId) {
         return { error: 'INVALID_BLOCKER' };
+      }
+      if (this.passedPlayerIds.includes(blockerId)) {
+        return { error: 'ALREADY_PASSED' };
       }
       const spec = ACTIONS[this.pendingAction.type];
       if (!spec.blockableBy.includes(claimedRole)) {
@@ -516,7 +538,10 @@
       if (this.state === 'AWAITING_ACTION_REACTION' && this.pendingAction) {
         const spec = ACTIONS[this.pendingAction.type];
         if (!spec.challengeable) return { error: 'ACTION_NOT_CHALLENGEABLE' };
+        if (this.pendingAction.challengeResolved) return { error: 'ACTION_ALREADY_PROVEN' };
         if (challenger.id === this.pendingAction.actorId) return { error: 'CANNOT_CHALLENGE_SELF' };
+        if (this.passedPlayerIds.includes(challengerId)) return { error: 'ALREADY_PASSED' };
+        if (!this.getEligibleReactorsForAction().includes(challengerId)) return { error: 'CANNOT_REACT' };
 
         const actor = this.getPlayer(this.pendingAction.actorId);
         const claimedRole = this.pendingAction.claimedRole;
@@ -525,6 +550,8 @@
 
       if (this.state === 'AWAITING_BLOCK_REACTION' && this.pendingBlock) {
         if (challenger.id === this.pendingBlock.blockerId) return { error: 'CANNOT_CHALLENGE_SELF' };
+        if (this.passedPlayerIds.includes(challengerId)) return { error: 'ALREADY_PASSED' };
+        if (!this.getEligibleReactorsForBlock().includes(challengerId)) return { error: 'CANNOT_REACT' };
         const blocker = this.getPlayer(this.pendingBlock.blockerId);
         const claimedRole = this.pendingBlock.claimedRole;
         return this.resolveChallenge(challenger, blocker, claimedRole, 'BLOCK');
@@ -553,9 +580,16 @@
           ar: `⚡ تحدى ${challenger.name} بطاقة (${roleAr(claimedRole)}) لدى ${claimedPlayer.name}، لكن ${claimedPlayer.name} كان صادقاً! قام ${claimedPlayer.name} بتبديل بطاقته مع الكومة، ويجب على ${challenger.name} خسارة بطاقة نفوذ!`,
         });
 
+        let nextStep = 'END_TURN';
+        if (context === 'ACTION' && this.pendingAction) {
+          this.pendingAction.challengeResolved = true;
+          const spec = ACTIONS[this.pendingAction.type];
+          nextStep = spec && spec.blockableBy.length > 0 ? 'OFFER_BLOCK_AFTER_CHALLENGE' : 'EXECUTE_ACTION';
+        }
+
         this.promptLoseInfluence(
           challenger.id,
-          context === 'ACTION' ? 'EXECUTE_ACTION' : 'END_TURN',
+          nextStep,
           {
             en: `Lost challenge against ${claimedPlayer.name}'s ${claimedRole.toUpperCase()}`,
             ar: `خسارة التحدي ضد ${claimedPlayer.name} (${roleAr(claimedRole)})`,
@@ -564,15 +598,31 @@
         return { ok: true };
       } else {
         // Claimed player was BLUFFING!
-        this.addLog({
-          type: 'challenge_win',
-          en: `🚨 BLUFF CAUGHT! ${challenger.name} challenged ${claimedPlayer.name}'s ${claimedRole.toUpperCase()} and caught them bluffing! ${claimedPlayer.name} must lose an influence!`,
-          ar: `🚨 كشف الكذبة! تحدى ${challenger.name} ادعاء ${claimedPlayer.name} (${roleAr(claimedRole)}) وكشف خداعه! يجب على ${claimedPlayer.name} خسارة بطاقة نفوذ!`,
-        });
+        const isBluffedAssassinate =
+          context === 'ACTION' && this.pendingAction && this.pendingAction.type === 'assassinate';
+        const isBluffedContessa =
+          context === 'BLOCK' && this.pendingAction && this.pendingAction.type === 'assassinate';
 
-        // If Assassinate was bluffed and caught on challenge, refund the 3 coins per official rules
-        if (context === 'ACTION' && this.pendingAction && this.pendingAction.type === 'assassinate') {
+        if (isBluffedAssassinate) {
+          // Refund the 3 coins per official Coup rules
           claimedPlayer.coins += this.pendingAction.costPaid;
+          this.addLog({
+            type: 'challenge_win',
+            en: `🚨 BLUFF CAUGHT! ${challenger.name} caught ${claimedPlayer.name} bluffing ASSASSIN! Assassination cancelled, 3 coins refunded (official rule), and ${claimedPlayer.name} must lose an influence!`,
+            ar: `🚨 كشف الكذبة! كشف ${challenger.name} أن ${claimedPlayer.name} لا يملك القاتل! أُلغي الاغتيال وأُعيدت الـ 3 عملات (حسب القانون الرسمي)، ويجب على ${claimedPlayer.name} خسارة بطاقة نفوذ!`,
+          });
+        } else if (isBluffedContessa) {
+          this.addLog({
+            type: 'challenge_win',
+            en: `🚨 BLUFF CAUGHT! ${challenger.name} caught ${claimedPlayer.name} bluffing CONTESSA! ${claimedPlayer.name} loses 1 influence for the bluff, and the Assassination will still proceed!`,
+            ar: `🚨 كشف الكذبة! كشف ${challenger.name} أن ${claimedPlayer.name} لا يملك الكونتيسا! سيخسر بطاقة بسبب كشف الخداع، ثم يُنفّذ عليه الاغتيال!`,
+          });
+        } else {
+          this.addLog({
+            type: 'challenge_win',
+            en: `🚨 BLUFF CAUGHT! ${challenger.name} challenged ${claimedPlayer.name}'s ${claimedRole.toUpperCase()} and caught them bluffing! ${claimedPlayer.name} must lose an influence!`,
+            ar: `🚨 كشف الكذبة! تحدى ${challenger.name} ادعاء ${claimedPlayer.name} (${roleAr(claimedRole)}) وكشف خداعه! يجب على ${claimedPlayer.name} خسارة بطاقة نفوذ!`,
+          });
         }
 
         this.promptLoseInfluence(
@@ -604,6 +654,12 @@
       if (unrevealedIndices.length === 1) {
         const idx = unrevealedIndices[0];
         player.influences[idx].revealed = true;
+        if (this.pendingAction) {
+          if (!Array.isArray(this.pendingAction.lostCardPlayerIds)) {
+            this.pendingAction.lostCardPlayerIds = [];
+          }
+          this.pendingAction.lostCardPlayerIds.push(player.id);
+        }
         const lostRole = player.influences[idx].role;
         this.addLog({
           type: 'loss',
@@ -639,6 +695,12 @@
       }
 
       card.revealed = true;
+      if (this.pendingAction) {
+        if (!Array.isArray(this.pendingAction.lostCardPlayerIds)) {
+          this.pendingAction.lostCardPlayerIds = [];
+        }
+        this.pendingAction.lostCardPlayerIds.push(player.id);
+      }
       const reason = this.pendingLoss.reason;
       const nextStep = this.pendingLoss.nextStep;
       this.pendingLoss = null;
@@ -658,6 +720,30 @@
 
     continueAfterLoss(nextStep) {
       if (this.state === 'GAME_OVER') return { ok: true };
+      if (nextStep === 'OFFER_BLOCK_AFTER_CHALLENGE' && this.pendingAction) {
+        const spec = ACTIONS[this.pendingAction.type];
+        const actor = this.getPlayer(this.pendingAction.actorId);
+        const target = this.pendingAction.targetId ? this.getPlayer(this.pendingAction.targetId) : null;
+        const eligible = this.getEligibleReactorsForAction();
+        const canOffer =
+          spec &&
+          spec.blockableBy.length > 0 &&
+          eligible.length > 0 &&
+          (spec.anyPlayerCanBlock || (target && target.alive));
+        if (canOffer) {
+          this.pendingBlock = null;
+          this.passedPlayerIds = [];
+          this.state = 'AWAITING_ACTION_REACTION';
+          const defenderName = target ? target.name : '';
+          this.addLog({
+            type: 'system',
+            en: `🛡️ ${defenderName} may still attempt to Block ${actor ? actor.name : ''}'s ${this.pendingAction.type.toUpperCase()} or allow it.`,
+            ar: `🛡️ لا يزال بإمكان ${defenderName} محاولة الصد ضد حركة ${actor ? actor.name : ''} أو السماح بتنفيذها.`,
+          });
+          return { ok: true };
+        }
+        return this.executePendingAction();
+      }
       if (nextStep === 'EXECUTE_ACTION') {
         return this.executePendingAction();
       }
@@ -738,9 +824,16 @@
             this.advanceTurn();
             return { ok: true };
           }
+          const alreadyLostOne =
+            Array.isArray(this.pendingAction.lostCardPlayerIds) &&
+            this.pendingAction.lostCardPlayerIds.includes(target.id);
           return this.promptLoseInfluence(target.id, 'END_TURN', {
-            en: `Assassinated by ${actor.name}`,
-            ar: `اغتيال بواسطة ${actor.name}`,
+            en: alreadyLostOne
+              ? `Assassinated by ${actor.name} (2nd card — assassination resolves after failed defense)`
+              : `Assassinated by ${actor.name}`,
+            ar: alreadyLostOne
+              ? `تنفيذ الاغتيال بواسطة ${actor.name} (البطاقة الثانية بعد فشل الدفاع)`
+              : `اغتيال بواسطة ${actor.name}`,
           });
         }
 
@@ -777,7 +870,10 @@
         return { error: 'INVALID_EXCHANGE_COUNT' };
       }
       const unique = new Set(selectedIndices);
-      if (unique.size !== keepCount || selectedIndices.some((i) => i < 0 || i >= options.length)) {
+      if (
+        unique.size !== keepCount ||
+        selectedIndices.some((i) => !Number.isInteger(i) || i < 0 || i >= options.length)
+      ) {
         return { error: 'INVALID_EXCHANGE_INDICES' };
       }
 
@@ -943,9 +1039,9 @@
             }
           }
 
-          // Consider challenging if bot holds 2 copies of the claimed role, or random suspicion
+          // Consider challenging if action not yet proven and bot holds 2 copies of the claimed role, or random suspicion
           const claimed = this.pendingAction.claimedRole;
-          if (claimed) {
+          if (claimed && !this.pendingAction.challengeResolved) {
             const myCopies = myRoles.filter((r) => r === claimed).length;
             if (myCopies >= 2 || (myCopies === 1 && Math.random() < 0.18) || Math.random() < 0.08) {
               this.declareChallenge(bot.id);
