@@ -127,6 +127,61 @@
     flex: 0 0 calc((100% - 2 * var(--seat-gap)) / 3);
   }
 
+  /* Spacious portrait-card proportions when there is only 1 row of opponents (1–3) */
+  .players-row-grid[data-opponents="1"] .player-seat-card,
+  .players-row-grid[data-opponents="2"] .player-seat-card,
+  .players-row-grid[data-opponents="3"] .player-seat-card {
+    padding: 0.42rem 0.44rem;
+    gap: 0.34rem;
+    border-radius: 12px;
+  }
+
+  .players-row-grid[data-opponents="1"] .seat-name-wrap,
+  .players-row-grid[data-opponents="2"] .seat-name-wrap,
+  .players-row-grid[data-opponents="3"] .seat-name-wrap {
+    font-size: 0.82rem;
+  }
+
+  .players-row-grid[data-opponents="1"] .coin-badge,
+  .players-row-grid[data-opponents="2"] .coin-badge,
+  .players-row-grid[data-opponents="3"] .coin-badge {
+    font-size: 0.74rem;
+    padding: 0.1rem 0.4rem;
+  }
+
+  .players-row-grid[data-opponents="1"] .coup-card.mini,
+  .players-row-grid[data-opponents="2"] .coup-card.mini,
+  .players-row-grid[data-opponents="3"] .coup-card.mini {
+    aspect-ratio: 2.5 / 3.5;
+    height: auto;
+    max-height: 78px;
+    border-radius: 8px;
+  }
+
+  .players-row-grid[data-opponents="1"] .card-back-crest,
+  .players-row-grid[data-opponents="2"] .card-back-crest,
+  .players-row-grid[data-opponents="3"] .card-back-crest {
+    font-size: 1.2rem;
+  }
+
+  .players-row-grid[data-opponents="1"] .seat-status-chip,
+  .players-row-grid[data-opponents="2"] .seat-status-chip,
+  .players-row-grid[data-opponents="3"] .seat-status-chip {
+    font-size: 0.64rem;
+    padding: 0.1rem 0.42rem;
+  }
+
+  .players-row-grid[data-opponents="4"] .coup-card.mini {
+    height: 44px;
+    max-height: 44px;
+  }
+
+  .players-row-grid[data-opponents="5"] .coup-card.mini,
+  .players-row-grid[data-opponents="6"] .coup-card.mini {
+    height: 36px;
+    max-height: 36px;
+  }
+
   .player-seat-card.is-me-seat {
     display: none;
   }
@@ -1242,6 +1297,25 @@
 
 /* Short-phone stress rule (iPhone SE 375x667): 8-10p Reformation fits 100% with ZERO scroll or clipping */
 @media (max-height: 700px) and (max-width: 768px) {
+  .players-row-grid[data-opponents="1"] .player-seat-card,
+  .players-row-grid[data-opponents="2"] .player-seat-card,
+  .players-row-grid[data-opponents="3"] .player-seat-card {
+    padding: 0.28rem 0.34rem;
+    gap: 0.22rem;
+  }
+
+  .players-row-grid[data-opponents="1"] .coup-card.mini,
+  .players-row-grid[data-opponents="2"] .coup-card.mini,
+  .players-row-grid[data-opponents="3"] .coup-card.mini {
+    max-height: 54px;
+  }
+
+  .players-row-grid[data-opponents="1"] .card-back-crest,
+  .players-row-grid[data-opponents="2"] .card-back-crest,
+  .players-row-grid[data-opponents="3"] .card-back-crest {
+    font-size: 0.95rem;
+  }
+
   body.in-game .top-navbar {
     min-height: 38px;
     padding: calc(0.18rem + env(safe-area-inset-top)) 0.55rem 0.18rem;
