@@ -1180,3 +1180,206 @@ body.phase-exchange .starfield {
     display: none !important;
   }
 }
+
+/* ================= CLAIMED CARD SHOWCASE IN REACTIONS & ACTION THUMBNAILS ================= */
+.reaction-hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  width: 100%;
+}
+
+.reaction-claimed-card {
+  position: relative;
+  width: 92px;
+  height: 128px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0b0f19;
+  border: 2.5px solid var(--gold);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65);
+  flex-shrink: 0;
+  cursor: pointer;
+  animation: reactionCardPop 220ms var(--ease-out);
+  transition: transform 160ms var(--ease-out);
+}
+
+.reaction-claimed-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.reaction-claimed-card.role-duke {
+  border-color: var(--color-duke);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65), 0 0 18px rgba(217, 70, 239, 0.35);
+}
+.reaction-claimed-card.role-assassin {
+  border-color: #ef4444;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65), 0 0 18px rgba(239, 68, 68, 0.35);
+}
+.reaction-claimed-card.role-captain {
+  border-color: var(--color-captain);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65), 0 0 18px rgba(56, 189, 248, 0.35);
+}
+.reaction-claimed-card.role-ambassador {
+  border-color: var(--color-ambassador);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65), 0 0 18px rgba(163, 230, 53, 0.3);
+}
+.reaction-claimed-card.role-contessa {
+  border-color: var(--color-contessa);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65), 0 0 18px rgba(239, 68, 68, 0.38);
+}
+
+.reaction-claimed-card.is-blocking-card {
+  border-color: #a855f7;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65), 0 0 22px rgba(168, 85, 247, 0.45);
+}
+
+.reaction-shield-badge {
+  position: absolute;
+  top: 4px;
+  inset-inline-start: 4px;
+  font-size: 0.85rem;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(192, 132, 252, 0.7);
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.reaction-card-pill {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  padding: 0.22rem 0.25rem;
+  background: rgba(8, 11, 19, 0.9);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reaction-emblem-tile {
+  width: 72px;
+  height: 96px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  background: linear-gradient(160deg, rgba(251, 191, 36, 0.22), rgba(15, 23, 42, 0.94));
+  border: 2px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5);
+}
+
+.reaction-emblem-icon {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.reaction-emblem-sub {
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: var(--gold-bright);
+}
+
+.reaction-hero-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+  gap: 0.32rem;
+  min-width: 0;
+  flex: 1;
+  max-width: 280px;
+}
+
+.reaction-hero-title {
+  font-weight: 900;
+  font-size: 0.98rem;
+  line-height: 1.32;
+  color: #fbbf24;
+}
+
+.reaction-hero-sub {
+  font-size: 0.76rem;
+  color: #cbd5e1;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+@keyframes reactionCardPop {
+  from { opacity: 0.6; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.react-btn.block {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.btn-role-thumb {
+  width: 22px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  flex-shrink: 0;
+}
+
+.action-btn.has-role-thumb {
+  align-items: stretch;
+  text-align: start;
+}
+
+.action-btn-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.action-role-thumb {
+  width: 28px;
+  height: 38px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+
+.action-btn-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  flex: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .reaction-claimed-card:hover {
+    transform: translateY(-3px) scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reaction-claimed-card {
+    animation: none !important;
+  }
+}

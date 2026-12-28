@@ -523,6 +523,9 @@
     if (target) target.classList.add('active');
     const inGame = screenId === 'screen-game';
     document.body.classList.toggle('in-game', inGame);
+    if (!inGame) {
+      document.body.classList.remove('has-active-prompt');
+    }
     if (!inGame && hideMyCards) {
       hideMyCards = false;
       updatePeekButtonUI();
@@ -549,6 +552,12 @@
       ? I18N[lang].btn_create_room
       : I18N[lang].btn_join_room;
     showHomeError('');
+  }
+
+  function getRoleCardSrc(role) {
+    const meta = ROLE_META[role];
+    if (!meta) return 'assets/cards/back.jpg';
+    return cardStyle === 'original' ? meta.originalImg : meta.hdImg;
   }
 
   // ================= CLEAN CARD HTML BUILDER =================
@@ -1547,6 +1556,14 @@
 
   function renderDynamicPrompt(state, me) {
     const container = el('dynamic-prompt-container');
+    const hasPrompt = [
+      'GAME_OVER',
+      'AWAITING_LOSE_INFLUENCE',
+      'AWAITING_EXCHANGE',
+      'AWAITING_ACTION_REACTION',
+      'AWAITING_BLOCK_REACTION',
+    ].includes(state.state);
+    document.body.classList.toggle('has-active-prompt', hasPrompt);
 
     if (state.state === 'GAME_OVER' && state.winner) {
       const isHost = state.hostId === myPlayerId;
@@ -1794,7 +1811,8 @@
               const hasRole = myUnrevealedRoles.includes(role);
               return `
                 <button class="react-btn block btn-do-block ${hasRole ? 'has-card' : ''}" data-block-role="${role}" ${haveIPassed ? 'disabled' : ''}>
-                  🛡️ ${lang === 'ar' ? `صد بـ ${rMeta.ar}` : `Block (${rMeta.en})`}${hasRole ? ' ✓' : ''}
+                  <img class="btn-role-thumb" src="${getRoleCardSrc(role)}" alt="" />
+                  <span>${lang === 'ar' ? `صد بـ ${rMeta.ar}` : `Block (${rMeta.en})`}${hasRole ? ' ✓' : ''}</span>
                 </button>
               `;
             })
@@ -1810,28 +1828,60 @@
           : '';
       const provenBadge = act.challengeResolved
         ? `<span class="reaction-progress-pill" style="color:#6ee7b7; border-color:rgba(16,185,129,0.5);">✅ ${
-            lang === 'ar' ? 'تم إثبات البطاقة — يمكنك الصد أو السماح' : 'Role proven — you may Block or Allow'
+            lang === 'ar' ? 'تم إثبات البطاقة — صد أو سماح' : 'Proven — Block or Allow'
           }</span>`
         : '';
 
+      const claimedMeta = act.claimedRole ? ROLE_META[act.claimedRole] : null;
+      const cardShowcaseHtml = claimedMeta
+        ? `
+          <div class="reaction-claimed-card role-${act.claimedRole}" data-inspect-role="${act.claimedRole}" title="${
+            lang === 'ar' ? 'اضغط لعرض قدرات البطاقة' : 'Tap for card details'
+          }">
+            <img src="${getRoleCardSrc(act.claimedRole)}" alt="${escapeHtml(claimedMeta.en)}" />
+            <div class="reaction-card-pill">${claimedMeta.icon} ${lang === 'ar' ? claimedMeta.ar : claimedMeta.en}</div>
+          </div>
+        `
+        : `
+          <div class="reaction-emblem-tile">
+            <span class="reaction-emblem-icon">${actMeta.icon}</span>
+            <span class="reaction-emblem-sub">${act.type === 'foreign_aid' ? '+2 🪙' : ''}</span>
+          </div>
+        `;
+
       container.innerHTML = `
         <div class="reaction-panel" ${isTargetedMe ? 'style="border-color: #ef4444;"' : ''}>
-          ${
-            isTargetedMe
-              ? `<span class="target-alert-badge">⚠️ ${lang === 'ar' ? 'أنت المستهدف!' : 'You are targeted!'}</span>`
-              : ''
-          }
-          ${provenBadge}
-          <div style="font-weight: 900; font-size: 1rem; color: #fbbf24;">
-            ${
-              lang === 'ar'
-                ? `${escapeHtml(actor ? actor.name : '')} يلعب ${actionLabel}${
-                    target ? ` ضد ${escapeHtml(target.name)}` : ''
-                  }`
-                : `${escapeHtml(actor ? actor.name : '')} plays ${actionLabel}${
-                    target ? ` on ${escapeHtml(target.name)}` : ''
-                  }`
-            }
+          <div class="reaction-hero-row">
+            ${cardShowcaseHtml}
+            <div class="reaction-hero-info">
+              ${
+                isTargetedMe
+                  ? `<span class="target-alert-badge">⚠️ ${lang === 'ar' ? 'أنت المستهدف!' : 'You are targeted!'}</span>`
+                  : ''
+              }
+              ${provenBadge}
+              <div class="reaction-hero-title">
+                ${
+                  lang === 'ar'
+                    ? `${escapeHtml(actor ? actor.name : '')} يلعب ${actionLabel}${
+                        target ? ` ضد ${escapeHtml(target.name)}` : ''
+                      }`
+                    : `${escapeHtml(actor ? actor.name : '')} plays ${actionLabel}${
+                        target ? ` on ${escapeHtml(target.name)}` : ''
+                      }`
+                }
+              </div>
+              ${
+                claimedMeta
+                  ? `<div class="reaction-hero-sub">${
+                      lang === 'ar'
+                        ? `يدّعي بطاقة ${claimedMeta.ar} — اضغط عليها للتفاصيل`
+                        : `Claims ${claimedMeta.en} — tap card for details`
+                    }</div>`
+                  : ''
+              }
+              ${!canIReact || haveIPassed ? progressBadge : ''}
+            </div>
           </div>
 
           ${
@@ -1858,15 +1908,19 @@
                   }
                   ${blockButtonsHtml}
                 </div>
-                ${haveIPassed ? progressBadge : ''}
               `
-              : `<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:center; font-size: 0.84rem; color: #cbd5e1;">
+              : `<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:center; font-size: 0.8rem; color: #cbd5e1;">
                    <span>⏳ ${lang === 'ar' ? 'بانتظار رد بقية اللاعبين...' : 'Waiting for other players...'}</span>
-                   ${progressBadge}
                  </div>`
           }
         </div>
       `;
+
+      container.querySelectorAll('[data-inspect-role]').forEach((node) => {
+        node.addEventListener('click', () => {
+          openCardInspector(node.getAttribute('data-inspect-role'));
+        });
+      });
 
       const disableAllReactBtns = () => {
         container.querySelectorAll('.react-btn').forEach((btn) => {
@@ -1921,12 +1975,31 @@
 
       container.innerHTML = `
         <div class="reaction-panel" style="border-color: #a855f7;">
-          <div style="font-weight: 900; color: #e9d5ff;">
-            🛡️ ${
-              lang === 'ar'
-                ? `${escapeHtml(blocker ? blocker.name : '')} يصد الحركة ببطاقة ${rMeta.ar}!`
-                : `${escapeHtml(blocker ? blocker.name : '')} blocks with ${rMeta.en}!`
-            }
+          <div class="reaction-hero-row">
+            <div class="reaction-claimed-card role-${blk.claimedRole} is-blocking-card" data-inspect-role="${blk.claimedRole}" title="${
+              lang === 'ar' ? 'اضغط لعرض قدرات البطاقة' : 'Tap for card details'
+            }">
+              <span class="reaction-shield-badge">🛡️</span>
+              <img src="${getRoleCardSrc(blk.claimedRole)}" alt="${escapeHtml(rMeta.en)}" />
+              <div class="reaction-card-pill">${rMeta.icon} ${lang === 'ar' ? rMeta.ar : rMeta.en}</div>
+            </div>
+            <div class="reaction-hero-info">
+              <div class="reaction-hero-title" style="color: #e9d5ff;">
+                ${
+                  lang === 'ar'
+                    ? `${escapeHtml(blocker ? blocker.name : '')} يصد الحركة بـ ${rMeta.ar}!`
+                    : `${escapeHtml(blocker ? blocker.name : '')} blocks with ${rMeta.en}!`
+                }
+              </div>
+              <div class="reaction-hero-sub">
+                ${
+                  lang === 'ar'
+                    ? 'اقبل الصد أو تحدّ إن كنت تعتقد أنه يخدع'
+                    : 'Accept the block or challenge the bluff'
+                }
+              </div>
+              ${!canIReact || haveIPassed ? progressBadge : ''}
+            </div>
           </div>
           ${
             canIReact
@@ -1947,15 +2020,19 @@
                     🚨 ${lang === 'ar' ? 'تحدي الصد (كذاب)!' : 'Challenge Block!'}
                   </button>
                 </div>
-                ${haveIPassed ? progressBadge : ''}
               `
-              : `<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:center; font-size: 0.84rem; color: #cbd5e1;">
+              : `<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:center; font-size: 0.8rem; color: #cbd5e1;">
                    <span>⏳ ${lang === 'ar' ? 'بانتظار رد اللاعبين...' : 'Waiting for players...'}</span>
-                   ${progressBadge}
                  </div>`
           }
         </div>
       `;
+
+      container.querySelectorAll('[data-inspect-role]').forEach((node) => {
+        node.addEventListener('click', () => {
+          openCardInspector(node.getAttribute('data-inspect-role'));
+        });
+      });
 
       const disableBlockBtns = () => {
         container.querySelectorAll('.react-btn').forEach((btn) => {
@@ -2200,17 +2277,33 @@
         .map((item) => {
           const hasInHand = item.claimedRole && myUnrevealedRoles.includes(item.claimedRole);
           const coupReady = item.id === 'coup' && coins >= 7;
+          const hasThumb = Boolean(item.claimedRole);
           const classes = [
             'action-btn',
             item.roleClass,
             hasInHand ? 'in-hand-action' : '',
             coupReady ? 'coup-ready' : '',
+            hasThumb ? 'has-role-thumb' : '',
           ]
             .filter(Boolean)
             .join(' ');
           const badge = hasInHand
             ? `<span class="in-hand-pill">✓ ${lang === 'ar' ? 'معك' : 'Have'}</span>`
             : '';
+          const innerHtml = hasThumb
+            ? `
+              <div class="action-btn-inner">
+                <img class="action-role-thumb" src="${getRoleCardSrc(item.claimedRole)}" alt="" />
+                <div class="action-btn-copy">
+                  <span class="action-btn-name">${lang === 'ar' ? item.nameAr : item.nameEn}</span>
+                  <span class="action-btn-badge">${lang === 'ar' ? item.badgeAr : item.badgeEn}</span>
+                </div>
+              </div>
+            `
+            : `
+              <span class="action-btn-name">${lang === 'ar' ? item.nameAr : item.nameEn}</span>
+              <span class="action-btn-badge">${lang === 'ar' ? item.badgeAr : item.badgeEn}</span>
+            `;
           return `
             <button class="${classes}"
                     type="button"
@@ -2218,8 +2311,7 @@
                     data-needs-target="${item.needsTarget}"
                     ${item.disabled ? 'disabled' : ''}>
               ${badge}
-              <span class="action-btn-name">${lang === 'ar' ? item.nameAr : item.nameEn}</span>
-              <span class="action-btn-badge">${lang === 'ar' ? item.badgeAr : item.badgeEn}</span>
+              ${innerHtml}
             </button>
           `;
         })

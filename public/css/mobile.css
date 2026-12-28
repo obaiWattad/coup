@@ -5,17 +5,39 @@
  * ===================================================================== */
 
 @media (max-width: 768px) {
+  /* Strict Zero-Scroll Single-Viewport Lock (handles notched iPhones & safe-area-inset-top) */
+  html:has(body.in-game),
+  body.in-game {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body.in-game {
+    display: flex;
+    flex-direction: column;
+  }
+
+  body.in-game .top-navbar {
+    position: relative;
+    flex-shrink: 0;
+  }
+
   /* Hide footer during active game so the table stays clean & app-like */
   body.in-game .site-footer {
     display: none;
   }
 
-  /* Lock active game screen to a single phone viewport (with vh fallback) */
+  /* Fill exact remaining viewport height below navbar without hardcoding 54px */
   body.in-game .app-container {
-    height: calc(100vh - 54px);
-    height: calc(100dvh - 54px);
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    width: 100%;
     max-width: 100%;
-    padding: 0.45rem 0.5rem;
+    padding: 0.3rem 0.45rem;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -24,28 +46,34 @@
   body.in-game #screen-game.active {
     display: flex;
     flex-direction: column;
-    flex: 1;
+    flex: 1 1 0;
     min-height: 0;
+    overflow: hidden;
   }
 
   .clean-table-container {
-    flex: 1;
+    flex: 1 1 0;
     min-height: 0;
-    gap: 0.45rem;
+    gap: 0.34rem;
     overflow: hidden;
+  }
+
+  /* Hide duplicate spotlight bar while reaction/loss/exchange/victory prompt is open */
+  body.has-active-prompt .action-spotlight-bar {
+    display: none !important;
   }
 
   /* 1. Compact Status & Log Strip */
   .status-banner {
-    padding: 0.42rem 0.6rem;
-    border-radius: 12px;
-    gap: 0.35rem;
+    padding: 0.34rem 0.52rem;
+    border-radius: 11px;
+    gap: 0.28rem;
     flex-shrink: 0;
   }
 
   .turn-headline {
-    font-size: 0.88rem;
-    line-height: 1.25;
+    font-size: 0.84rem;
+    line-height: 1.2;
   }
 
   .status-bar-right {
@@ -72,8 +100,8 @@
 
   /* 2. Compact Opponent Row (Hide duplicate self seat on mobile) */
   .players-row-grid {
-    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-    gap: 0.4rem;
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+    gap: 0.32rem;
     flex-shrink: 0;
   }
 
@@ -82,9 +110,9 @@
   }
 
   .player-seat-card {
-    padding: 0.38rem 0.45rem;
-    border-radius: 12px;
-    gap: 0.3rem;
+    padding: 0.3rem 0.38rem;
+    border-radius: 11px;
+    gap: 0.22rem;
     border-width: 1.5px;
   }
 
@@ -124,7 +152,7 @@
 
   .coup-card.mini {
     aspect-ratio: 3 / 3.1;
-    max-height: 54px;
+    max-height: 46px;
     border-radius: 7px;
     border-width: 1.5px;
   }
@@ -155,35 +183,46 @@
   }
 
   .turn-actions-panel {
-    padding: 0.65rem 0.7rem;
-    border-radius: 14px;
+    padding: 0.5rem 0.58rem;
+    border-radius: 13px;
   }
 
   .turn-actions-header {
-    font-size: 0.86rem;
-    margin-bottom: 0.5rem;
-    gap: 0.35rem;
+    font-size: 0.82rem;
+    margin-bottom: 0.4rem;
+    gap: 0.3rem;
   }
 
   .target-hint-pill {
-    font-size: 0.72rem;
-    padding: 0.15rem 0.5rem;
+    font-size: 0.7rem;
+    padding: 0.14rem 0.48rem;
   }
 
   .actions-clean-grid {
     grid-template-columns: repeat(2, 1fr);
-    gap: 0.45rem;
+    gap: 0.38rem;
   }
 
   .action-btn {
-    min-height: 52px;
-    padding: 0.48rem 0.4rem;
-    border-radius: 11px;
-    gap: 0.15rem;
+    min-height: 46px;
+    padding: 0.38rem 0.34rem;
+    border-radius: 10px;
+    gap: 0.12rem;
+  }
+
+  .action-role-thumb {
+    width: 24px;
+    height: 34px;
+    border-radius: 4px;
+  }
+
+  .action-btn-inner {
+    gap: 0.34rem;
   }
 
   .action-btn.coup-ready,
-  .action-btn[data-action-id="coup"]:not(:disabled) {
+  .action-btn[data-action-id="coup"]:not(:disabled),
+  .action-btn[data-action-id="exchange"] {
     grid-column: 1 / -1;
   }
 
@@ -213,42 +252,75 @@
 
   /* Reaction & Prompt Panels */
   .reaction-panel {
-    padding: 0.75rem 0.75rem;
-    border-radius: 14px;
-    gap: 0.55rem;
+    padding: 0.62rem 0.65rem;
+    border-radius: 13px;
+    gap: 0.45rem;
+  }
+
+  .reaction-hero-row {
+    gap: 0.68rem;
+  }
+
+  .reaction-claimed-card {
+    width: 74px;
+    height: 104px;
+    border-radius: 10px;
+  }
+
+  .reaction-card-pill {
+    font-size: 0.6rem;
+    padding: 0.16rem 0.18rem;
+  }
+
+  .reaction-emblem-tile {
+    width: 60px;
+    height: 82px;
+  }
+
+  .reaction-hero-title {
+    font-size: 0.86rem;
+  }
+
+  .reaction-hero-sub {
+    font-size: 0.7rem;
   }
 
   .reaction-buttons-row {
     width: 100%;
-    gap: 0.45rem;
+    gap: 0.4rem;
   }
 
   .react-btn {
-    min-height: 46px;
+    min-height: 44px;
     flex: 1 1 44%;
-    padding: 0.55rem 0.75rem;
-    font-size: 0.86rem;
-    border-radius: 11px;
+    padding: 0.48rem 0.62rem;
+    font-size: 0.82rem;
+    border-radius: 10px;
+  }
+
+  .btn-role-thumb {
+    width: 19px;
+    height: 26px;
   }
 
   .exchange-cards-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 112px));
-    gap: 0.55rem;
+    grid-template-columns: repeat(2, minmax(0, 88px));
+    gap: 0.4rem;
     justify-content: center;
   }
 
   .coup-card.exchange-card {
     width: 100%;
-    max-width: 112px;
+    max-width: 88px;
   }
 
   .loss-picker-grid {
-    gap: 0.65rem;
+    gap: 0.55rem;
   }
 
   .loss-card-choice .coup-card.large {
-    width: 96px;
+    width: 82px;
   }
 
   .loss-confirm-btn {
@@ -269,9 +341,9 @@
   .my-hand-bar {
     flex-shrink: 0;
     flex-wrap: nowrap;
-    gap: 0.55rem;
-    padding: 0.48rem 0.6rem calc(0.48rem + env(safe-area-inset-bottom));
-    border-radius: 16px;
+    gap: 0.5rem;
+    padding: 0.38rem 0.5rem calc(0.38rem + env(safe-area-inset-bottom));
+    border-radius: 15px;
     align-items: center;
     justify-content: space-between;
   }
@@ -315,7 +387,7 @@
   }
 
   .my-cards-row .coup-card.large {
-    width: 74px;
+    width: 66px;
     border-radius: 9px;
     border-width: 1.5px;
   }
@@ -756,7 +828,72 @@
   }
 }
 
-@media (max-width: 370px) {
+@media (max-width: 370px), (max-height: 700px) and (max-width: 768px) {
+  .clean-table-container {
+    gap: 0.24rem;
+  }
+
+  .status-banner {
+    padding: 0.26rem 0.45rem;
+    gap: 0.18rem;
+  }
+
+  .turn-actions-panel {
+    padding: 0.36rem 0.45rem;
+  }
+
+  .turn-actions-header {
+    font-size: 0.76rem;
+    margin-bottom: 0.28rem;
+  }
+
+  .actions-clean-grid {
+    gap: 0.28rem;
+  }
+
+  .reaction-claimed-card {
+    width: 64px;
+    height: 90px;
+  }
+
+  .action-btn {
+    min-height: 39px;
+    padding: 0.26rem 0.28rem;
+  }
+
+  .action-btn.in-hand-action {
+    padding-top: 0.65rem;
+  }
+
+  .action-role-thumb {
+    width: 20px;
+    height: 28px;
+  }
+
+  .action-btn-name {
+    font-size: 0.74rem;
+  }
+
+  .action-btn-badge {
+    font-size: 0.64rem;
+  }
+
+  .coup-card.mini {
+    max-height: 38px;
+  }
+
+  .my-hand-bar {
+    padding: 0.28rem 0.45rem calc(0.28rem + env(safe-area-inset-bottom));
+  }
+
+  .my-cards-row .coup-card.large {
+    width: 56px;
+  }
+
+  .reaction-hero-sub {
+    display: none;
+  }
+
   .duel-card-frame,
   .duel-emblem-card {
     width: 116px;
