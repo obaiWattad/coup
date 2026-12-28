@@ -91,6 +91,7 @@
     font-size: 0.74rem;
     padding: 0.25rem 0.5rem;
     border-radius: 8px;
+    unicode-bidi: plaintext;
   }
 
   #btn-open-log {
@@ -100,30 +101,30 @@
     min-height: 30px;
   }
 
-  /* 2. Clean, Uncrowded, Zero-Scroll Opponent Grid (Hide duplicate self seat on mobile) */
+  /* 2. Clean, Uncrowded, Symmetrical Zero-Scroll Opponent Rows (Hide duplicate self seat on mobile) */
   .players-row-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.28rem;
+    --seat-gap: 0.3rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: stretch;
+    gap: var(--seat-gap);
     flex-shrink: 0;
   }
 
-  .players-row-grid[data-opponents="1"] {
-    grid-template-columns: minmax(0, 240px);
-    justify-content: center;
+  .players-row-grid[data-opponents="1"] .player-seat-card {
+    flex: 0 0 min(240px, 76%);
   }
 
-  .players-row-grid[data-opponents="2"],
-  .players-row-grid[data-opponents="4"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.32rem;
+  .players-row-grid[data-opponents="2"] .player-seat-card,
+  .players-row-grid[data-opponents="4"] .player-seat-card {
+    flex: 0 0 calc((100% - var(--seat-gap)) / 2);
   }
 
-  .players-row-grid[data-opponents="3"],
-  .players-row-grid[data-opponents="5"],
-  .players-row-grid[data-opponents="6"] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.28rem;
+  .players-row-grid[data-opponents="3"] .player-seat-card,
+  .players-row-grid[data-opponents="5"] .player-seat-card,
+  .players-row-grid[data-opponents="6"] .player-seat-card {
+    flex: 0 0 calc((100% - 2 * var(--seat-gap)) / 3);
   }
 
   .player-seat-card.is-me-seat {
@@ -188,10 +189,15 @@
   }
 
   .coup-card.mini {
-    aspect-ratio: 3 / 3.1;
-    max-height: 46px;
+    aspect-ratio: auto;
+    height: 34px;
+    max-height: 34px;
     border-radius: 7px;
-    border-width: 1.5px;
+    border-width: 1px;
+  }
+
+  .card-back-crest {
+    font-size: 0.85rem;
   }
 
   .coup-card.mini .coup-card-pill {
@@ -366,15 +372,18 @@
   }
 
   .exchange-cards-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 88px));
-    gap: 0.4rem;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.36rem;
     justify-content: center;
+    width: 100%;
   }
 
   .coup-card.exchange-card {
-    width: 100%;
-    max-width: 88px;
+    flex: 0 1 82px;
+    max-width: 82px;
+    min-width: 64px;
+    width: auto;
   }
 
   .loss-picker-grid {
@@ -1074,14 +1083,14 @@
   .players-row-grid[data-opponents="8"],
   .players-row-grid[data-opponents="9"],
   .players-row-grid[data-opponents="10"] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.22rem;
+    --seat-gap: 0.22rem;
   }
 
   .players-row-grid[data-opponents="7"] .player-seat-card,
   .players-row-grid[data-opponents="8"] .player-seat-card,
   .players-row-grid[data-opponents="9"] .player-seat-card,
   .players-row-grid[data-opponents="10"] .player-seat-card {
+    flex: 0 0 calc((100% - 2 * var(--seat-gap)) / 3);
     padding: 0.2rem 0.28rem;
     gap: 0.14rem;
     border-radius: 9px;
@@ -1118,6 +1127,13 @@
     max-height: 22px;
     border-radius: 5px;
     border-width: 1px;
+  }
+
+  .players-row-grid[data-opponents="7"] .card-back-crest,
+  .players-row-grid[data-opponents="8"] .card-back-crest,
+  .players-row-grid[data-opponents="9"] .card-back-crest,
+  .players-row-grid[data-opponents="10"] .card-back-crest {
+    font-size: 0.68rem;
   }
 
   .players-row-grid[data-opponents="7"] .coup-card.mini .coup-card-pill,
@@ -1298,9 +1314,16 @@
   .players-row-grid[data-opponents="8"] .coup-card.mini,
   .players-row-grid[data-opponents="9"] .coup-card.mini,
   .players-row-grid[data-opponents="10"] .coup-card.mini {
-    height: 14px;
-    max-height: 14px;
+    height: 16px;
+    max-height: 16px;
     border-radius: 4px;
+  }
+
+  .players-row-grid[data-opponents="7"] .card-back-crest,
+  .players-row-grid[data-opponents="8"] .card-back-crest,
+  .players-row-grid[data-opponents="9"] .card-back-crest,
+  .players-row-grid[data-opponents="10"] .card-back-crest {
+    font-size: 0.56rem;
   }
 
   .players-row-grid[data-opponents="7"] .coup-card.mini .coup-card-pill,

@@ -14,6 +14,7 @@ Always follow these rules for every UI, CSS, layout, and feature change in this 
   - Hide `.bot-personality-pill` inside mobile in-game seats (keep personality pills visible in Lobby and on Desktop only).
 - Keep secondary details on demand (Lobby, Desktop, modals/popovers) instead of crowding active mobile play.
 - Use concise singular faction labels on seats (`موالٍ` / `إصلاحي` in Arabic, `Loyalist` / `Reformist` in English), and icon-only faction pills (`🛡️` / `🔥`) in ultra-compact `7–10` player mobile layouts.
+- Hidden opponent mini cards MUST use the dark-royal CSS card back (`.card-back-royal`) rather than cropped white `back.jpg`, dead mini cards MUST keep their role pill legible without an oversized overlapping stamp, and `#players-seats-grid` MUST center odd last rows cleanly via Flexbox.
 
 ## 3. Deterministic Adaptive Density
 - Drive mobile grid density from explicit data attributes rather than fragile heuristics:

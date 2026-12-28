@@ -97,10 +97,29 @@ export function buildCardHTML(role, options = {}) {
         : ROLE_META[privateNote]?.icon || '?'
       : '';
     const noteBadge = privateNote ? `<span class="card-note-badge">${noteIcon}</span>` : '';
+    const cursorStyle = noteTarget ? 'cursor: pointer;' : 'cursor: default;';
+
+    if (size === 'mini') {
+      const hiddenClasses = [
+        'coup-card',
+        'mini',
+        'card-back-royal',
+        noteTarget ? 'has-note-target' : '',
+        privateNote ? 'has-private-note' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return `
+        <div class="${hiddenClasses}" ${noteAttrs} style="${cursorStyle}">
+          <span class="card-back-crest" aria-hidden="true">❖</span>
+          ${noteBadge}
+        </div>
+      `;
+    }
+
     const hiddenClasses = ['coup-card', size, noteTarget ? 'has-note-target' : '']
       .filter(Boolean)
       .join(' ');
-    const cursorStyle = noteTarget ? 'cursor: pointer;' : 'cursor: default;';
     return `
       <div class="${hiddenClasses}" ${noteAttrs} style="border-color: #64748b; ${cursorStyle}">
         <img class="coup-card-art" src="assets/cards/back.jpg" alt="Coup Card Back" />
@@ -130,13 +149,15 @@ export function buildCardHTML(role, options = {}) {
     .filter(Boolean)
     .join(' ');
 
-  const stampHTML = revealed
-    ? `<div class="exiled-stamp">${store.lang === 'ar' ? 'خاسرة' : 'OUT'}</div>`
-    : selectedExchange
-    ? `<div class="exchange-selected-badge">✓</div>`
-    : '';
+  const stampHTML =
+    revealed && size !== 'mini'
+      ? `<div class="exiled-stamp">${store.lang === 'ar' ? 'خاسرة' : 'OUT'}</div>`
+      : selectedExchange
+      ? `<div class="exchange-selected-badge">✓</div>`
+      : '';
 
-  const roleTitle = store.lang === 'ar' ? `${meta.icon} ${meta.ar}` : `${meta.icon} ${meta.en}`;
+  const baseRoleTitle = store.lang === 'ar' ? `${meta.icon} ${meta.ar}` : `${meta.icon} ${meta.en}`;
+  const roleTitle = revealed && size === 'mini' ? `✕ ${baseRoleTitle}` : baseRoleTitle;
 
   return `
     <div class="${extraClasses}" ${dataAttrs} title="${

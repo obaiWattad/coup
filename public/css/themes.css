@@ -42,6 +42,15 @@
   box-shadow: 0 18px 42px rgba(6, 3, 12, 0.7), inset 0 1px 0 rgba(248, 223, 160, 0.08);
 }
 
+:root[data-theme="arabian"] .coup-card.card-back-royal {
+  background: linear-gradient(150deg, #241830 0%, #150e1f 62%, #0c0813 100%);
+  border-color: rgba(230, 179, 77, 0.34);
+}
+
+:root[data-theme="arabian"] .card-back-crest {
+  color: rgba(248, 223, 160, 0.48);
+}
+
 /* ================= THEME: ROYAL EMERALD ================= */
 :root[data-theme="emerald"] {
   --bg-deep: #061310;
@@ -69,6 +78,15 @@
     radial-gradient(1.5px 1.5px at 70px 90px, rgba(167, 243, 208, 0.32), transparent),
     radial-gradient(1.5px 1.5px at 420px 160px, rgba(251, 191, 36, 0.26), transparent);
   background-size: 100% 100%, 560px 320px, 640px 360px;
+}
+
+:root[data-theme="emerald"] .coup-card.card-back-royal {
+  background: linear-gradient(150deg, #0d3228 0%, #071e18 62%, #04120f 100%);
+  border-color: rgba(52, 211, 153, 0.32);
+}
+
+:root[data-theme="emerald"] .card-back-crest {
+  color: rgba(253, 230, 138, 0.46);
 }
 
 /* ================= CARD FRAMES ================= */

@@ -28,18 +28,18 @@
   <link rel="stylesheet" href="css/tokens.css?v=20261228i" />
   <link rel="stylesheet" href="css/base.css?v=20261228i" />
   <link rel="stylesheet" href="css/lobby.css?v=20261228i" />
-  <link rel="stylesheet" href="css/table.css?v=20261228k" />
+  <link rel="stylesheet" href="css/table.css?v=20261228m" />
   <link rel="stylesheet" href="css/stage.css?v=20261228i" />
   <link rel="stylesheet" href="css/modals.css?v=20261228i" />
   <link rel="stylesheet" href="css/fx-duel.css?v=20261228i" />
-  <link rel="stylesheet" href="css/themes.css?v=20261228k" />
-  <link rel="stylesheet" href="css/mobile.css?v=20261228l" />
+  <link rel="stylesheet" href="css/themes.css?v=20261228m" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261228m" />
   <!-- MQTT-over-WSS for Reliable Serverless Multiplayer (with unpkg fallback) -->
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" defer onerror="(function(){var s=document.createElement('script');s.src='https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';s.defer=true;document.head.appendChild(s);})();"></script>
   <!-- PeerJS Backup P2P Transport -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <!-- Main Application Entry (Native ES Modules) -->
-  <script type="module" src="js/main.js?v=20261228k"></script>
+  <script type="module" src="js/main.js?v=20261228m"></script>
 </head>
 <body dir="rtl">
   <div class="starfield"></div>
@@ -330,7 +330,7 @@
           </div>
 
           <div class="status-bar-right">
-            <div class="latest-log-ticker" id="latest-log-ticker" role="button" tabindex="0" title="اضغط لفتح السجل الكامل"></div>
+            <div class="latest-log-ticker" id="latest-log-ticker" dir="auto" role="button" tabindex="0" title="اضغط لفتح السجل الكامل"></div>
 
             <div class="card-tracker-wrap">
               <button class="secondary-btn compact" id="btn-card-tracker" type="button" title="عداد البطاقات المكشوفة">

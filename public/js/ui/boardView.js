@@ -420,6 +420,9 @@ export function renderGameBoard(state, actions = {}) {
           ? `<span class="seat-faction-chip faction-${p.faction}" title="${escapeHtml(lang === 'ar' ? factionMeta.ar : factionMeta.en)}"><span>${factionMeta.icon}</span><span class="seat-faction-label">${lang === 'ar' ? factionShortAr : factionMeta.en}</span></span>`
           : '';
 
+        const displayName = p.isBot ? String(p.name || '').replace(/\s*🤖/g, '').trim() : p.name;
+        const hasStatusRow = Boolean(chipText || factionChip || showBotTakeover || p.wins);
+
         return `
           <div class="player-seat-card ${isMe ? 'is-me-seat' : ''} ${isTurn ? 'active-turn' : ''} ${!p.alive ? 'eliminated' : ''} ${canTarget ? 'targetable' : ''}"
                data-seat-player-id="${p.id}"
@@ -428,7 +431,7 @@ export function renderGameBoard(state, actions = {}) {
             <div class="seat-header">
               <div class="seat-name-wrap">
                 <span class="seat-color-bar" style="background: ${p.color};"></span>
-                <span class="seat-name-text" dir="auto">${escapeHtml(p.name)}</span>
+                <span class="seat-name-text" dir="auto">${escapeHtml(displayName)}</span>
                 ${persTag}
                 ${isMe ? `<span style="font-size: 0.7rem; color: #38bdf8;">(${lang === 'ar' ? 'أنت' : 'You'})</span>` : ''}
               </div>
@@ -437,19 +440,23 @@ export function renderGameBoard(state, actions = {}) {
 
             <div class="seat-mini-cards">${miniCardsHTML}</div>
 
-            <div class="seat-status-row">
-              ${chipText ? `<span class="seat-status-chip ${chipClass}">${chipText}</span>` : (factionChip ? '' : '<span></span>')}
-              ${factionChip}
-              ${
-                showBotTakeover
-                  ? `<button type="button" class="seat-bot-takeover-btn" data-replace-bot-id="${p.id}" title="${
-                      lang === 'ar' ? 'استبدال ببوت' : 'Replace with bot'
-                    }">🤖+</button>`
-                  : p.wins
-                  ? `<span class="seat-wins-mini">🏆${p.wins}</span>`
-                  : ''
-              }
-            </div>
+            ${
+              hasStatusRow
+                ? `<div class="seat-status-row">
+                    ${chipText ? `<span class="seat-status-chip ${chipClass}">${chipText}</span>` : ''}
+                    ${factionChip}
+                    ${
+                      showBotTakeover
+                        ? `<button type="button" class="seat-bot-takeover-btn" data-replace-bot-id="${p.id}" title="${
+                            lang === 'ar' ? 'استبدال ببوت' : 'Replace with bot'
+                          }">🤖+</button>`
+                        : p.wins
+                        ? `<span class="seat-wins-mini">🏆${p.wins}</span>`
+                        : ''
+                    }
+                  </div>`
+                : ''
+            }
 
             ${
               canTarget
