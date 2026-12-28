@@ -406,6 +406,19 @@
       : 'OFF';
   }
 
+  function updateFxModeLabel() {
+    const labelEl = el('fx-mode-label');
+    if (!labelEl) return;
+    const on = fx ? fx.cinemaEnabled : false;
+    labelEl.textContent = on
+      ? lang === 'ar'
+        ? 'مفعّل'
+        : 'ON'
+      : lang === 'ar'
+      ? 'خفيف'
+      : 'Light';
+  }
+
   function updatePeekButtonUI() {
     const btn = el('btn-toggle-peek');
     const icon = el('peek-icon');
@@ -471,6 +484,7 @@
     el('rules-modal-body').innerHTML = RULES_HTML[lang];
     updateCardStyleLabel();
     updateSoundLabel();
+    updateFxModeLabel();
     updatePeekButtonUI();
     updateHomeTabUI();
     updateConnectionBadge();
@@ -1040,7 +1054,7 @@
     // Play structured audio & GPU FX for new events (fallback to legacy log sounds if server lacks recentEvents)
     const hasStructuredEvents = Array.isArray(state.recentEvents);
     if (hasStructuredEvents && fx) {
-      fx.processState(state, { myPlayerId, lang, soundEngine: sfx });
+      fx.processState(state, { myPlayerId, lang, soundEngine: sfx, cardStyle });
     } else if (state.logs && state.logs.length > 0) {
       const topLog = state.logs[0];
       if (topLog.id !== prevLogTopId) {
@@ -2417,6 +2431,33 @@
       updateSoundLabel();
       if (next) sfx.coin();
     });
+
+    // Cinematic Duel FX Toggle (persisted)
+    const fxBtn = el('btn-toggle-fx');
+    if (fxBtn) {
+      fxBtn.addEventListener('click', () => {
+        if (!fx) return;
+        const next = !fx.cinemaEnabled;
+        fx.setCinemaEnabled(next);
+        updateFxModeLabel();
+        if (next) {
+          fx.enqueueDuel({
+            variant: 'summon',
+            accent: '#d946ef',
+            role: 'duke',
+            cardStyle,
+            eyebrow: lang === 'ar' ? '🎬 العرض السينمائي مفعّل!' : '🎬 Cinematic FX ON!',
+            actorName: myPlayerName || (lang === 'ar' ? 'أنت' : 'You'),
+            actorColor: '#d946ef',
+            impact: lang === 'ar' ? 'ستظهر البطاقات والتأثيرات هنا!' : 'Cards & impacts appear here!',
+            sparks: 10,
+            duration: 1150,
+            lang,
+            tone: 'violet',
+          });
+        }
+      });
+    }
 
     // Modals
     el('btn-open-rules').addEventListener('click', () => el('modal-rules').classList.add('open'));

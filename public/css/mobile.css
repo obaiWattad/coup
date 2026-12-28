@@ -702,4 +702,64 @@
   .lobby-timer-row {
     justify-content: center;
   }
+
+  /* Scaled center-screen duel showdown for 360px-430px phones */
+  .duel-card-frame,
+  .duel-emblem-card {
+    width: 134px;
+    height: 188px;
+    border-radius: 13px;
+  }
+
+  .duel-emblem-icon {
+    font-size: 3rem;
+  }
+
+  .duel-emblem-title {
+    font-size: 0.86rem;
+  }
+
+  .duel-orbit-card {
+    width: 82px;
+    height: 116px;
+  }
+
+  .duel-orbit-card.left {
+    transform: translateX(-86px) rotate(-16deg);
+  }
+
+  .duel-orbit-card.right {
+    transform: translateX(86px) rotate(16deg);
+  }
+
+  .duel-slash-cut {
+    width: 240px;
+  }
+
+  .duel-verdict-stamp {
+    font-size: 1.08rem;
+    padding: 0.24rem 0.72rem;
+  }
+
+  .duel-banner {
+    min-width: 210px;
+    max-width: min(92vw, 330px);
+    padding: 0.48rem 0.85rem;
+  }
+
+  .duel-flow-line {
+    font-size: 0.88rem;
+  }
+
+  .duel-impact-pill {
+    font-size: 0.72rem;
+  }
+}
+
+@media (max-width: 370px) {
+  .duel-card-frame,
+  .duel-emblem-card {
+    width: 116px;
+    height: 162px;
+  }
 }

@@ -218,6 +218,32 @@
       setTimeout(() => this.cardDeal(), 180);
     }
 
+    cardSummon() {
+      this._noise({ duration: 0.14, gain: 0.24, filterType: 'bandpass', freq: 1800, endFreq: 520, q: 1.5 });
+      this._tone(150, { type: 'sine', duration: 0.22, gain: 0.36, endFreq: 55 });
+      this._tone(320, { type: 'triangle', duration: 0.11, gain: 0.18, delay: 0.02, endFreq: 480 });
+    }
+
+    trapActivate() {
+      this._tone(880, { type: 'triangle', duration: 0.18, gain: 0.22, delay: 0 });
+      this._tone(1318.51, { type: 'sine', duration: 0.26, gain: 0.2, delay: 0.05 });
+      this._noise({ duration: 0.22, gain: 0.16, filterType: 'highpass', freq: 1600, endFreq: 3800, delay: 0.04 });
+      this._tone(1760, { type: 'sine', duration: 0.32, gain: 0.12, delay: 0.09, endFreq: 2093 });
+    }
+
+    shatter() {
+      this._noise({ duration: 0.11, gain: 0.28, filterType: 'highpass', freq: 2400, endFreq: 1200, delay: 0 });
+      this._noise({ duration: 0.16, gain: 0.24, filterType: 'bandpass', freq: 3600, endFreq: 900, delay: 0.05, q: 1.8 });
+      this._tone(320, { type: 'sawtooth', duration: 0.28, gain: 0.2, delay: 0.02, endFreq: 90 });
+    }
+
+    duelStart() {
+      this._tone(261.63, { type: 'sawtooth', duration: 0.35, gain: 0.16, delay: 0 });
+      this._tone(392.0, { type: 'triangle', duration: 0.38, gain: 0.2, delay: 0.08 });
+      this._tone(523.25, { type: 'triangle', duration: 0.45, gain: 0.22, delay: 0.16 });
+      this._tone(783.99, { type: 'sine', duration: 0.55, gain: 0.18, delay: 0.24 });
+    }
+
     emoji() {
       this._tone(520, { type: 'sine', duration: 0.09, gain: 0.14, endFreq: 820 });
     }
@@ -234,15 +260,20 @@
       if (!ev || !this.enabled) return;
       switch (ev.kind) {
         case 'match_start':
-          this.cardDeal();
-          setTimeout(() => this.turnChime(), 160);
+          this.duelStart();
           break;
         case 'action_declared':
           if (ev.actionId === 'coup') this.coup();
-          else if (ev.actionId === 'assassinate') this.assassinate();
-          else if (ev.actionId === 'steal') this.uiClick();
-          else if (ev.actionId === 'exchange') this.cardDeal();
-          else this.cardFlip();
+          else if (ev.actionId === 'assassinate') {
+            this.cardSummon();
+            setTimeout(() => this.assassinate(), 90);
+          } else if (ev.actionId === 'tax' || ev.actionId === 'steal' || ev.actionId === 'exchange') {
+            this.cardSummon();
+          } else if (ev.actionId === 'foreign_aid') {
+            this.cardFlip();
+          } else {
+            this.uiClick();
+          }
           break;
         case 'coin_spend':
           this.coinSpend();
@@ -257,17 +288,21 @@
           this.steal();
           break;
         case 'block_declared':
+          this.trapActivate();
+          break;
         case 'block_succeeded':
           this.block();
           break;
         case 'challenge_bluff':
-          this.bluffCaught();
+          this.challenge();
+          setTimeout(() => this.shatter(), 110);
           break;
         case 'challenge_truth':
           this.truthProven();
           break;
         case 'card_lost':
-          this.cardLost();
+          this.shatter();
+          setTimeout(() => this.cardLost(), 70);
           break;
         case 'player_eliminated':
           this.eliminate();
