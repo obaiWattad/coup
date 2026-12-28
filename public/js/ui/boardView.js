@@ -3,6 +3,7 @@ import {
   ACTION_META as FX_ACTION_META,
   BOT_PERSONALITIES,
   ROYAL_DECREES,
+  FACTIONS,
   escapeHtml,
 } from '../shared/roles.js';
 import { store, el, triggerHaptic } from './store.js';
@@ -17,6 +18,9 @@ const UI_ACTION_META = {
   steal: { ...FX_ACTION_META.steal, ar: 'سرقة القبطان (+2)', en: 'Captain Steal (+2)' },
   exchange: { ...FX_ACTION_META.exchange, ar: 'تبديل بطاقات', en: 'Exchange' },
   examine: { ...FX_ACTION_META.examine, ar: 'فحص سري (المحقّق)', en: 'Inquisitor Examine' },
+  convert_self: { ...FX_ACTION_META.convert_self, ar: 'تغيير الانتماء (-1)', en: 'Convert Self (-1)' },
+  convert_other: { ...FX_ACTION_META.convert_other, ar: 'تحويل لاعب (-2)', en: 'Convert Player (-2)' },
+  embezzle: { ...FX_ACTION_META.embezzle, ar: 'اختلاس الخزانة', en: 'Embezzle Treasury' },
 };
 
 let phaseTimerInterval = null;
@@ -142,21 +146,6 @@ export function renderActionSpotlight(state) {
     return;
   }
 
-  if (state.state === 'AWAITING_EXAMINE_TARGET' || state.state === 'AWAITING_EXAMINE_DECISION') {
-    const ep = state.examinePool;
-    bar.className = 'action-spotlight-bar visible tone-cyan';
-    bar.innerHTML = `
-      <div class="spotlight-flow">
-        <span class="spotlight-action-pill tone-cyan">👁️ ${lang === 'ar' ? 'فحص سري' : 'Examine'}</span>
-        <span class="spotlight-actor">${ep ? getName(ep.actorId) : ''}</span>
-        <span class="spotlight-arrow">→</span>
-        <span class="spotlight-actor">${ep ? getName(ep.targetId) : ''}</span>
-      </div>
-      <span class="spotlight-meta">${lang === 'ar' ? 'المحقّق' : 'Inquisitor'}</span>
-    `;
-    return;
-  }
-
   const latestLog = state.logs && state.logs[0];
   if (latestLog && state.state === 'TURN_START') {
     bar.className = 'action-spotlight-bar visible tone-muted';
@@ -182,20 +171,21 @@ export function renderCardTracker(state) {
     Array.isArray(state.activeRoles) && state.activeRoles.length
       ? state.activeRoles
       : ['duke', 'assassin', 'captain', 'ambassador', 'contessa'];
+  const maxCopies = state.copiesPerRole || 3;
   const rowsHtml = roles
     .map((role) => {
       const meta = ROLE_META[role];
       if (!meta) return '';
-      const dead = Math.min(3, revealed[role] || 0);
-      const alive = 3 - dead;
-      const pips = Array.from({ length: 3 }, (_, idx) =>
+      const dead = Math.min(maxCopies, revealed[role] || 0);
+      const alive = maxCopies - dead;
+      const pips = Array.from({ length: maxCopies }, (_, idx) =>
         `<span class="tracker-pip ${idx < alive ? 'alive' : 'dead'}" style="--pip-color:${meta.color};"></span>`
       ).join('');
       return `
         <div class="tracker-role-row">
           <span class="tracker-role-name">${meta.icon} ${lang === 'ar' ? meta.ar : meta.en}</span>
           <span class="tracker-pips">${pips}</span>
-          <span class="tracker-count">${alive}/3</span>
+          <span class="tracker-count">${alive}/${maxCopies}</span>
         </div>
       `;
     })
@@ -265,6 +255,21 @@ export function renderGameBoard(state, actions = {}) {
     }
   }
 
+  const treasuryPill = el('treasury-reserve-pill');
+  if (treasuryPill) {
+    if (state.settings?.reformation) {
+      treasuryPill.style.display = 'inline-flex';
+      const aliveCount = state.players.filter((p) => p.alive).length;
+      const unlockedSuffix =
+        state.allSameFaction && aliveCount > 1
+          ? ` · 🔓 ${lang === 'ar' ? 'الاستهداف مفتوح' : 'All Unlocked'}`
+          : '';
+      treasuryPill.textContent = `🏛️ ${lang === 'ar' ? 'الخزانة' : 'Treasury'}: ${state.treasury || 0} 🪙${unlockedSuffix}`;
+    } else {
+      treasuryPill.style.display = 'none';
+    }
+  }
+
   // 1. Clean Top Status Bar + 1-line Latest Event Ticker
   const banner = el('game-status-banner');
   if (banner) {
@@ -299,21 +304,6 @@ export function renderGameBoard(state, actions = {}) {
     }
   }
 
-  if (state.state === 'AWAITING_EXAMINE_TARGET' || state.state === 'AWAITING_EXAMINE_DECISION') {
-    const ep = state.examinePool;
-    bar.className = 'action-spotlight-bar visible tone-cyan';
-    bar.innerHTML = `
-      <div class="spotlight-flow">
-        <span class="spotlight-action-pill tone-cyan">👁️ ${lang === 'ar' ? 'فحص سري' : 'Examine'}</span>
-        <span class="spotlight-actor">${ep ? getName(ep.actorId) : ''}</span>
-        <span class="spotlight-arrow">→</span>
-        <span class="spotlight-actor">${ep ? getName(ep.targetId) : ''}</span>
-      </div>
-      <span class="spotlight-meta">${lang === 'ar' ? 'المحقّق' : 'Inquisitor'}</span>
-    `;
-    return;
-  }
-
   const latestLog = state.logs && state.logs[0];
   const logTicker = el('latest-log-ticker');
   if (logTicker) {
@@ -334,7 +324,12 @@ export function renderGameBoard(state, actions = {}) {
           state.state === 'TURN_START' &&
           p.alive &&
           p.id !== myPlayerId &&
-          (store.selectedAction !== 'steal' || p.coins > 0);
+          (store.selectedAction !== 'steal' || p.coins > 0) &&
+          (!state.settings?.reformation ||
+            state.allSameFaction ||
+            store.selectedAction === 'convert_other' ||
+            !me?.faction ||
+            p.faction !== me.faction);
 
         let chipClass = '';
         let chipText = '';
@@ -414,6 +409,10 @@ export function renderGameBoard(state, actions = {}) {
         const persTag = pers
           ? `<span class="bot-personality-pill" style="--pers-color:${pers.color};">${pers.icon}</span>`
           : '';
+        const factionMeta = p.faction && FACTIONS[p.faction] ? FACTIONS[p.faction] : null;
+        const factionChip = factionMeta
+          ? `<span class="seat-faction-chip faction-${p.faction}">${factionMeta.icon} ${lang === 'ar' ? factionMeta.ar : factionMeta.en}</span>`
+          : '';
 
         return `
           <div class="player-seat-card ${isMe ? 'is-me-seat' : ''} ${isTurn ? 'active-turn' : ''} ${!p.alive ? 'eliminated' : ''} ${canTarget ? 'targetable' : ''}"
@@ -433,7 +432,8 @@ export function renderGameBoard(state, actions = {}) {
             <div class="seat-mini-cards">${miniCardsHTML}</div>
 
             <div class="seat-status-row">
-              ${chipText ? `<span class="seat-status-chip ${chipClass}">${chipText}</span>` : '<span></span>'}
+              ${chipText ? `<span class="seat-status-chip ${chipClass}">${chipText}</span>` : (factionChip ? '' : '<span></span>')}
+              ${factionChip}
               ${
                 showBotTakeover
                   ? `<button type="button" class="seat-bot-takeover-btn" data-replace-bot-id="${p.id}" title="${
@@ -521,6 +521,18 @@ export function renderGameBoard(state, actions = {}) {
     if (playerTag) playerTag.textContent = me.name;
     const coinsCount = el('my-coins-count');
     if (coinsCount) coinsCount.textContent = me.coins;
+
+    const myFactionPill = el('my-faction-pill');
+    if (myFactionPill) {
+      if (me.faction && FACTIONS[me.faction]) {
+        const fMeta = FACTIONS[me.faction];
+        myFactionPill.style.display = 'inline-flex';
+        myFactionPill.className = `faction-pill faction-${me.faction}`;
+        myFactionPill.textContent = `${fMeta.icon} ${lang === 'ar' ? fMeta.ar : fMeta.en}`;
+      } else {
+        myFactionPill.style.display = 'none';
+      }
+    }
 
     const mustChooseLoss =
       state.state === 'AWAITING_LOSE_INFLUENCE' &&

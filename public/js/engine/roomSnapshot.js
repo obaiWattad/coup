@@ -44,11 +44,16 @@ export function serializeStateForPlayer(room, viewerId) {
     turnIndex: room.turnIndex,
     turnNumber: room.turnNumber,
     deckCount: room.deck.length,
+    treasury: room.treasury || 0,
+    copiesPerRole: room.copiesPerRole || 3,
+    maxPlayers: typeof room.getMaxPlayers === 'function' ? room.getMaxPlayers() : 6,
+    allSameFaction: typeof room.areAllAliveSameFaction === 'function' ? room.areAllAliveSameFaction() : true,
     settings: {
       turnTimerSec: 0,
       mode: 'classic',
       royalDecrees: false,
       seriesRounds: 1,
+      reformation: false,
       ...(room.settings || {}),
     },
     activeRoles,
@@ -90,6 +95,7 @@ export function serializeStateForPlayer(room, viewerId) {
       connected: p.connected,
       isBot: p.isBot,
       botPersonality: p.botPersonality || null,
+      faction: p.faction || null,
       wins: p.wins || 0,
       influences: p.influences.map((inf) => ({
         revealed: inf.revealed,
@@ -107,6 +113,8 @@ export function exportRoomSnapshot(room) {
     players: room.players,
     spectators: room.spectators || [],
     deck: room.deck,
+    treasury: room.treasury || 0,
+    copiesPerRole: room.copiesPerRole || 3,
     turnIndex: room.turnIndex,
     pendingAction: room.pendingAction,
     pendingBlock: room.pendingBlock,
@@ -144,6 +152,8 @@ export function hydrateRoomFromSnapshot(room, snap) {
   room.players = Array.isArray(s.players) ? s.players : [];
   room.spectators = Array.isArray(s.spectators) ? s.spectators : [];
   room.deck = Array.isArray(s.deck) ? s.deck : [];
+  room.treasury = typeof s.treasury === 'number' ? s.treasury : 0;
+  room.copiesPerRole = typeof s.copiesPerRole === 'number' ? s.copiesPerRole : 3;
   room.turnIndex = Number.isInteger(s.turnIndex) ? s.turnIndex : 0;
   room.pendingAction = s.pendingAction ?? null;
   room.pendingBlock = s.pendingBlock ?? null;
@@ -166,6 +176,7 @@ export function hydrateRoomFromSnapshot(room, snap) {
     mode: 'classic',
     royalDecrees: false,
     seriesRounds: 1,
+    reformation: false,
     ...(s.settings || {}),
   };
   room.activeDecree = s.activeDecree ?? null;

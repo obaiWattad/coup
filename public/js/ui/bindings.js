@@ -25,6 +25,7 @@ import {
   updateFxModeLabel,
 } from './store.js';
 import { openCardInspector, updateCardStyleLabel, updatePeekButtonUI } from './cards.js';
+import { openDailyPuzzleModal, updateDailyPuzzleHomeBadge } from './puzzleView.js';
 
 export function updateProfileUiBadges() {
   const profile = getProfile();
@@ -40,6 +41,11 @@ export function updateProfileUiBadges() {
     const tObj = THEMES.find((t) => t.id === profile.theme) || THEMES[0];
     themeEl.textContent = store.lang === 'ar' ? tObj.nameAr : tObj.nameEn;
   }
+  const streakEl = el('menu-daily-puzzle-streak');
+  if (streakEl) {
+    streakEl.textContent = profile.dailyPuzzleStreak > 0 ? `🔥 ${profile.dailyPuzzleStreak}` : '—';
+  }
+  updateDailyPuzzleHomeBadge(store.lang);
 }
 
 function closeBluffNotePopover() {
@@ -248,6 +254,17 @@ export function initBindings(actions = {}) {
     }
     el('modal-profile')?.classList.add('open');
   });
+
+  const openDailyPuzzle = () => {
+    el('settings-menu')?.classList.remove('open');
+    openDailyPuzzleModal({
+      lang: store.lang,
+      cardStyle: store.cardStyle,
+      onProfileUpdated: () => updateProfileUiBadges(),
+    });
+  };
+  el('btn-open-daily-puzzle')?.addEventListener('click', openDailyPuzzle);
+  el('btn-menu-daily-puzzle')?.addEventListener('click', openDailyPuzzle);
 
   el('btn-cycle-theme')?.addEventListener('click', () => {
     const profile = getProfile();
@@ -531,6 +548,30 @@ export function initBindings(actions = {}) {
       actions.sendCommand?.('set_settings', {
         royalDecrees: chip.getAttribute('data-decrees') === '1',
       });
+    });
+  });
+
+  // Lobby Reformation Factions Selector
+  document.querySelectorAll('#lobby-reformation-selector .setting-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      if (chip.disabled) return;
+      actions.sendCommand?.(
+        'set_settings',
+        { reformation: chip.getAttribute('data-reformation') === '1' },
+        (res) => {
+          if (res?.error === 'TOO_MANY_PLAYERS_FOR_STANDARD') {
+            showReactionToast({
+              playerName: 'System',
+              playerColor: '#f59e0b',
+              emoji: '⚠️',
+              text:
+                store.lang === 'ar'
+                  ? 'لا يمكن إيقاف الفصائل مع أكثر من 6 لاعبين'
+                  : 'Cannot disable Reformation with 7+ players',
+            });
+          }
+        }
+      );
     });
   });
 

@@ -42,13 +42,16 @@ export function renderLobby(state, actions = {}) {
   if (roomCodeEl) roomCodeEl.textContent = state.roomCode;
   const countEl = el('lobby-player-count');
   if (countEl) countEl.textContent = state.players.length;
+  const settings = state.settings || {};
+  const maxPlayersEl = el('lobby-max-players');
+  if (maxPlayersEl) {
+    maxPlayersEl.textContent = state.maxPlayers || (settings.reformation ? 10 : 6);
+  }
 
   const isHost = state.hostId === store.myPlayerId;
   const hostControls = el('lobby-host-controls');
   if (hostControls) hostControls.style.display = isHost ? 'flex' : 'none';
   updateLobbyHostStatus();
-
-  const settings = state.settings || {};
   const timerSec = settings.turnTimerSec || 0;
   document.querySelectorAll('#lobby-timer-selector .timer-chip').forEach((chip) => {
     const val = Number(chip.getAttribute('data-timer-sec'));
@@ -67,6 +70,12 @@ export function renderLobby(state, actions = {}) {
   const decrees = settings.royalDecrees ? '1' : '0';
   document.querySelectorAll('#lobby-decrees-selector .setting-chip').forEach((chip) => {
     chip.classList.toggle('active', chip.getAttribute('data-decrees') === decrees);
+    chip.disabled = !isHost;
+  });
+
+  const reformation = settings.reformation ? '1' : '0';
+  document.querySelectorAll('#lobby-reformation-selector .setting-chip').forEach((chip) => {
+    chip.classList.toggle('active', chip.getAttribute('data-reformation') === reformation);
     chip.disabled = !isHost;
   });
 

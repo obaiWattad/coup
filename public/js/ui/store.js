@@ -71,6 +71,14 @@ export const RULES_HTML = {
         <li><strong>رادار الشك السري:</strong> اضغط على أي بطاقة مخفية للخصم لوضع تخمين لا يراه غيرك!</li>
       </ul>
     </div>
+    <div class="info-card" style="border-inline-start-color: #f97316;">
+      <strong>⚖️ الإصلاح والفصائل (10 لاعبين) ولغز الخداع اليومي:</strong>
+      <ul style="padding-inline-start: 1.2rem; margin-top: 0.3rem;">
+        <li><strong>الفصائل (🛡️ الموالون vs 🔥 الإصلاحيون):</strong> لا يمكنك استهداف لاعب من نفس فصيلك طالما يوجد خصم من الفصيل الآخر (الاستهداف يفتح للجميع عند توحد الفصيل).</li>
+        <li><strong>تغيير الانتماء والاختلاس:</strong> ادفع 1 🪙 لتبديل فصيلك أو 2 🪙 لتحويل خصم إلى الخزانة. يمكنك أيضاً <strong>اختلاس الخزانة</strong> بالادعاء أنك لا تملك الدوق!</li>
+        <li><strong>🧩 لغز الخداع اليومي:</strong> لغز تكتيكي يومي جديد مع وضع تدريب وحفظ لسلسلة الانتصارات.</li>
+      </ul>
+    </div>
   `,
   en: `
     <div class="info-card green">
@@ -103,6 +111,14 @@ export const RULES_HTML = {
         <li><strong>Inquisitor:</strong> Replaces Ambassador. Can <strong>secretly examine</strong> an opponent card and force a swap or keep it, swap 1 card from the deck, and block Steal.</li>
         <li><strong>Royal Decrees:</strong> Rotating court rules (Cheap Blood, Aid Embargo, Double Bounty, Swift Coup).</li>
         <li><strong>Private Bluff Notes:</strong> Tap any hidden opponent card to pin a private guess only you can see.</li>
+      </ul>
+    </div>
+    <div class="info-card" style="border-inline-start-color: #f97316;">
+      <strong>⚖️ Reformation Factions (10 Players) & Daily Bluff Puzzle:</strong>
+      <ul style="padding-inline-start: 1.2rem; margin-top: 0.3rem;">
+        <li><strong>Factions (🛡️ Loyalist vs 🔥 Reformist):</strong> You cannot target allies of the same faction while an opponent from the other faction is alive (all targeting unlocks once everyone shares a faction).</li>
+        <li><strong>Convert & Embezzle:</strong> Pay 1 🪙 to switch your faction or 2 🪙 to convert another player into the Treasury. Claim <strong>NO Duke</strong> to <strong>Embezzle</strong> the Treasury reserve!</li>
+        <li><strong>🧩 Daily Bluff Puzzle:</strong> A fresh daily tactical puzzle plus Practice mode with streak tracking.</li>
       </ul>
     </div>
   `,

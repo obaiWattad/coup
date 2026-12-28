@@ -15,6 +15,8 @@ export function stepBot(room) {
   if (room.state === 'LOBBY' || room.state === 'GAME_OVER') return null;
 
   const isInquisitorMode = room.settings && room.settings.mode === 'inquisitor';
+  const isReformation = Boolean(room.settings && room.settings.reformation);
+  const copiesPerRole = room.copiesPerRole || 3;
   const decreeId = room.activeDecree ? room.activeDecree.id : null;
   const coupCost = decreeId === 'coup_discount' ? 6 : 7;
   const assassinateCost = decreeId === 'cheap_blood' ? 2 : 3;
@@ -119,34 +121,64 @@ export function stepBot(room) {
         return b.coins - a.coins;
       });
       const bestTarget = others[0];
+      const coupTargets = others.filter((p) => room.canTargetPlayer(current, p, 'coup').ok);
+      const assassinateTargets = others.filter((p) => room.canTargetPlayer(current, p, 'assassinate').ok);
+      const stealTargets = others.filter((p) => p.coins >= 2 && room.canTargetPlayer(current, p, 'steal').ok);
+      const examineTargets = others.filter((p) => room.canTargetPlayer(current, p, 'examine').ok);
       const myRoles = current.influences.filter((i) => !i.revealed).map((i) => i.role);
 
-      if (current.coins >= 10 || (current.coins >= coupCost && Math.random() < 0.72 + pers.aggression * 0.22)) {
-        room.declareAction(current.id, 'coup', bestTarget.id);
+      if (current.coins >= 10) {
+        const forcedTarget = coupTargets[0] || bestTarget;
+        room.declareAction(current.id, 'coup', forcedTarget.id);
         return { type: 'bot_action', botId: current.id };
       }
+      if (coupTargets.length > 0 && current.coins >= coupCost && Math.random() < 0.72 + pers.aggression * 0.22) {
+        room.declareAction(current.id, 'coup', coupTargets[0].id);
+        return { type: 'bot_action', botId: current.id };
+      }
+      if (isReformation && !room.areAllAliveSameFaction()) {
+        const richAlly = others.find((p) => p.coins >= 6 && !room.canTargetPlayer(current, p, 'coup').ok);
+        if (richAlly) {
+          if (current.coins >= 2 && Math.random() < 0.45) {
+            room.declareAction(current.id, 'convert_other', richAlly.id);
+            return { type: 'bot_action', botId: current.id };
+          }
+          if (current.coins >= 1 && Math.random() < 0.35) {
+            room.declareAction(current.id, 'convert_self');
+            return { type: 'bot_action', botId: current.id };
+          }
+        }
+      }
       if (
+        assassinateTargets.length > 0 &&
         current.coins >= assassinateCost &&
         (myRoles.includes('assassin') || Math.random() < pers.bluffRate * (0.65 + pers.aggression * 0.6))
       ) {
-        room.declareAction(current.id, 'assassinate', bestTarget.id);
+        room.declareAction(current.id, 'assassinate', assassinateTargets[0].id);
+        return { type: 'bot_action', botId: current.id };
+      }
+      if (
+        isReformation &&
+        (room.treasury || 0) >= 2 &&
+        (!myRoles.includes('duke') || Math.random() < pers.bluffRate * 0.5)
+      ) {
+        room.declareAction(current.id, 'embezzle');
         return { type: 'bot_action', botId: current.id };
       }
       if (myRoles.includes('duke') || Math.random() < pers.bluffRate + 0.1) {
         room.declareAction(current.id, 'tax');
         return { type: 'bot_action', botId: current.id };
       }
-      const richTargets = others.filter((p) => p.coins >= 2);
-      if (richTargets.length > 0 && (myRoles.includes('captain') || Math.random() < pers.bluffRate * 0.9)) {
-        room.declareAction(current.id, 'steal', richTargets[0].id);
+      if (stealTargets.length > 0 && (myRoles.includes('captain') || Math.random() < pers.bluffRate * 0.9)) {
+        room.declareAction(current.id, 'steal', stealTargets[0].id);
         return { type: 'bot_action', botId: current.id };
       }
       if (
         isInquisitorMode &&
         (myRoles.includes('inquisitor') || Math.random() < pers.bluffRate * 0.65)
       ) {
-        if (Math.random() < 0.68) {
-          room.declareAction(current.id, 'examine', bestTarget.id);
+        if (examineTargets.length > 0 && Math.random() < 0.68) {
+          room.declareAction(current.id, 'examine', examineTargets[0].id);
         } else {
           room.declareAction(current.id, 'exchange');
         }
@@ -216,15 +248,25 @@ export function stepBot(room) {
       if (claimed && !room.pendingAction.challengeResolved) {
         const myCopies = myRoles.filter((r) => r === claimed).length;
         const knownCopies = myCopies + room.getRevealedRoleCount(claimed);
-        const bountyBoost = decreeId === 'double_bounty' ? 0.1 : 0;
-        if (
-          knownCopies >= 3 ||
-          myCopies >= 2 ||
-          (myCopies === 1 && Math.random() < pers.challengeRate + bountyBoost) ||
-          Math.random() < pers.challengeRate * 0.42 + bountyBoost * 0.5
-        ) {
-          room.declareChallenge(bot.id);
-          return { type: 'bot_challenge', botId: bot.id };
+        if (room.pendingAction.inverseClaim) {
+          if (knownCopies < copiesPerRole) {
+            const inverseProb = pers.challengeRate * (knownCopies === 0 ? 0.85 : 0.45);
+            if (Math.random() < inverseProb) {
+              room.declareChallenge(bot.id);
+              return { type: 'bot_challenge', botId: bot.id };
+            }
+          }
+        } else {
+          const bountyBoost = decreeId === 'double_bounty' ? 0.1 : 0;
+          if (
+            knownCopies >= copiesPerRole ||
+            myCopies >= 2 ||
+            (myCopies === 1 && Math.random() < pers.challengeRate + bountyBoost) ||
+            Math.random() < pers.challengeRate * 0.42 + bountyBoost * 0.5
+          ) {
+            room.declareChallenge(bot.id);
+            return { type: 'bot_challenge', botId: bot.id };
+          }
         }
       }
 
@@ -248,7 +290,7 @@ export function stepBot(room) {
       const knownCopies = myCopies + room.getRevealedRoleCount(claimed);
 
       if (
-        knownCopies >= 3 ||
+        knownCopies >= copiesPerRole ||
         myCopies >= 2 ||
         (id === room.pendingAction.actorId && Math.random() < pers.challengeRate * 0.85)
       ) {

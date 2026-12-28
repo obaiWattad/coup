@@ -1,12 +1,14 @@
 import {
   ROLES,
   ACTIONS,
+  FACTIONS,
   PLAYER_COLORS,
   ACTIVE_TIMED_STATES,
   BOT_PERSONALITIES,
   ROYAL_DECREES,
   roleAr,
   getRolesForMode,
+  getCopiesPerRole,
   shuffle,
   createDeck,
 } from './constants.js';
@@ -38,7 +40,9 @@ export class CoupRoom {
     this.lastHighlight = null;
     this.eventSeq = 0;
     this.recentEvents = [];
-    this.settings = { turnTimerSec: 0, mode: 'classic', royalDecrees: false, seriesRounds: 1 };
+    this.settings = { turnTimerSec: 0, mode: 'classic', royalDecrees: false, seriesRounds: 1, reformation: false };
+    this.treasury = 0;
+    this.copiesPerRole = 3;
     this.activeDecree = null;
     this.decreeCooldown = 1;
     this.lastDecreeId = null;
@@ -110,9 +114,44 @@ export class CoupRoom {
     return player.influences.some((inf) => !inf.revealed && inf.role === role);
   }
 
+  getMaxPlayers() {
+    return this.settings && this.settings.reformation ? 10 : 6;
+  }
+
+  areAllAliveSameFaction() {
+    if (!this.settings?.reformation) return true;
+    const unique = new Set();
+    for (const p of this.getAlivePlayers()) {
+      if (p.faction) unique.add(p.faction);
+    }
+    return unique.size <= 1;
+  }
+
+  canTargetPlayer(actor, target, actionId) {
+    if (!target || !target.alive || !actor || target.id === actor.id) {
+      return { error: 'INVALID_TARGET' };
+    }
+    if (actionId === 'steal' && target.coins === 0) {
+      return { error: 'TARGET_HAS_NO_COINS' };
+    }
+    if (
+      this.settings?.reformation &&
+      actionId !== 'convert_other' &&
+      !this.areAllAliveSameFaction() &&
+      actor.faction &&
+      target.faction === actor.faction
+    ) {
+      return { error: 'SAME_FACTION_TARGET' };
+    }
+    return { ok: true };
+  }
+
   getActionSpec(actionId) {
     const base = ACTIONS[actionId];
     if (!base) return null;
+    if (base.reformationOnly && !(this.settings && this.settings.reformation)) {
+      return null;
+    }
     const mode = (this.settings && this.settings.mode) || 'classic';
     const spec = { ...base, blockableBy: [...(base.blockableBy || [])] };
 
@@ -181,6 +220,13 @@ export class CoupRoom {
       this.settings.seriesRounds = sr;
       this.series = this.createEmptySeries(sr);
     }
+    if (newSettings.reformation !== undefined) {
+      const nextRef = Boolean(newSettings.reformation);
+      if (!nextRef && this.players.length > 6) {
+        return { error: 'TOO_MANY_PLAYERS_FOR_STANDARD' };
+      }
+      this.settings.reformation = nextRef;
+    }
     this.bumpVersion();
     return { ok: true, settings: { ...this.settings } };
   }
@@ -198,6 +244,10 @@ export class CoupRoom {
     this.passedPlayerIds = [];
     this.winner = null;
     this.phaseDeadline = null;
+    this.treasury = 0;
+    for (const p of this.players) {
+      p.faction = null;
+    }
     this.series = this.createEmptySeries(this.settings.seriesRounds || 1);
     this.bumpVersion();
     return { ok: true };
@@ -325,7 +375,9 @@ export class CoupRoom {
       });
       this.emitEvent({ kind: 'timeout_auto', playerId: current.id, phase: 'TURN_START' });
       if (current.coins >= 10) {
-        const target = this.getAlivePlayers().find((p) => p.id !== current.id);
+        const aliveOthers = this.getAlivePlayers().filter((p) => p.id !== current.id);
+        const target =
+          aliveOthers.find((p) => this.canTargetPlayer(current, p, 'coup').ok) || aliveOthers[0];
         if (target) return this.declareAction(current.id, 'coup', target.id);
       }
       return this.declareAction(current.id, 'income');
@@ -438,7 +490,7 @@ export class CoupRoom {
       this.bumpVersion();
       return { player: existing };
     }
-    if (this.players.length >= 6) {
+    if (this.players.length >= this.getMaxPlayers()) {
       return { error: 'ROOM_FULL' };
     }
     const cleanName = (name || 'Player').trim().slice(0, 18) || 'Player';
@@ -453,6 +505,7 @@ export class CoupRoom {
       connected: true,
       isBot: !!isBot,
       botPersonality: isBot ? botPersonality || 'calculator' : null,
+      faction: null,
       wins: 0,
     };
     this.players.push(player);
@@ -497,8 +550,18 @@ export class CoupRoom {
 
   addBot() {
     if (this.state !== 'LOBBY') return { error: 'GAME_ALREADY_STARTED' };
-    if (this.players.length >= 6) return { error: 'ROOM_FULL' };
-    const botNames = ['Viper 🤖', 'Cipher 🤖', 'Nova 🤖', 'Rook 🤖', 'Raven 🤖'];
+    if (this.players.length >= this.getMaxPlayers()) return { error: 'ROOM_FULL' };
+    const botNames = [
+      'Viper 🤖',
+      'Cipher 🤖',
+      'Nova 🤖',
+      'Rook 🤖',
+      'Raven 🤖',
+      'Specter 🤖',
+      'Mirage 🤖',
+      'Valkyrie 🤖',
+      'Phantom 🤖',
+    ];
     const personalityIds = Object.keys(BOT_PERSONALITIES);
     const usedNames = new Set(this.players.map((p) => p.name));
     const usedPersonalities = new Set(this.players.filter((p) => p.isBot).map((p) => p.botPersonality));
@@ -554,17 +617,20 @@ export class CoupRoom {
       if (this.series.roundWins[p.id] === undefined) this.series.roundWins[p.id] = 0;
     }
 
-    this.deck = createDeck(mode);
+    this.copiesPerRole = getCopiesPerRole(this.players.length);
+    this.deck = createDeck(mode, this.players.length);
+    this.treasury = 0;
     this.playerStats = {};
-    for (const p of this.players) {
+    this.players.forEach((p, idx) => {
       p.coins = 2;
       p.alive = true;
+      p.faction = this.settings.reformation ? (idx % 2 === 0 ? 'loyalist' : 'reformist') : null;
       p.influences = [
         { role: this.deck.pop(), revealed: false },
         { role: this.deck.pop(), revealed: false },
       ];
       this.playerStats[p.id] = this.createEmptyPlayerStat();
-    }
+    });
     this.bluffHighlights = [];
     this.matchSummary = null;
     this.eliminatedOrder = [];
@@ -593,8 +659,12 @@ export class CoupRoom {
       seriesRound: this.series.currentRound,
       seriesTotal: this.series.totalRounds,
     });
-    const modeTagAr = mode === 'inquisitor' ? ' [طور المحقّق]' : '';
-    const modeTagEn = mode === 'inquisitor' ? ' [Inquisitor Mode]' : '';
+    const modeTagAr =
+      (mode === 'inquisitor' ? ' [طور المحقّق]' : '') +
+      (this.settings.reformation ? ' [الإصلاح والفصائل]' : '');
+    const modeTagEn =
+      (mode === 'inquisitor' ? ' [Inquisitor Mode]' : '') +
+      (this.settings.reformation ? ' [Reformation]' : '');
     this.addLog({
       type: 'match',
       en: `Game started${modeTagEn}! Each player received 2 coins and 2 secret influences. ${firstPlayer.name} goes first.`,
@@ -842,20 +912,24 @@ export class CoupRoom {
     if (actor.coins < spec.cost) {
       return { error: 'INSUFFICIENT_COINS' };
     }
+    if (actionId === 'embezzle' && this.treasury <= 0) {
+      return { error: 'TREASURY_EMPTY' };
+    }
 
     let target = null;
     if (spec.needsTarget) {
       target = this.getPlayer(targetId);
-      if (!target || !target.alive || target.id === actor.id) {
-        return { error: 'INVALID_TARGET' };
-      }
-      if (actionId === 'steal' && target.coins === 0) {
-        return { error: 'TARGET_HAS_NO_COINS' };
+      const targetCheck = this.canTargetPlayer(actor, target, actionId);
+      if (!targetCheck.ok) {
+        return { error: targetCheck.error };
       }
     }
 
     if (spec.cost > 0) {
       actor.coins -= spec.cost;
+      if (spec.paysToTreasury) {
+        this.treasury += spec.cost;
+      }
       this.emitEvent({
         kind: 'coin_spend',
         actorId: actor.id,
@@ -864,7 +938,11 @@ export class CoupRoom {
       });
     }
 
-    const wasBluff = spec.claimedRole ? !this.playerHasRole(actor, spec.claimedRole) : false;
+    const wasBluff = spec.inverseClaim
+      ? this.playerHasRole(actor, spec.claimedRole)
+      : spec.claimedRole
+      ? !this.playerHasRole(actor, spec.claimedRole)
+      : false;
     if (spec.claimedRole) {
       const ps = this.ensurePlayerStat(actor.id);
       if (ps) {
@@ -878,6 +956,7 @@ export class CoupRoom {
       actorId: actor.id,
       targetId: target ? target.id : null,
       claimedRole: spec.claimedRole,
+      inverseClaim: Boolean(spec.inverseClaim),
       costPaid: spec.cost,
       challengeResolved: false,
       lostCardPlayerIds: [],
@@ -946,6 +1025,18 @@ export class CoupRoom {
       examine: {
         en: `👁️ ${actor.name} claims INQUISITOR to secretly examine ${tName}'s card!`,
         ar: `👁️ يدّعي ${actor.name} أنه المحقّق (Inquisitor) لفحص بطاقة ${tName} سراً!`,
+      },
+      convert_self: {
+        en: `⚖️ ${actor.name} pays 1 coin to the Treasury to convert their faction.`,
+        ar: `⚖️ دفع ${actor.name} عملة واحدة للخزانة لتغيير انتمائه الفصائلي.`,
+      },
+      convert_other: {
+        en: `🔀 ${actor.name} pays 2 coins to the Treasury to convert ${tName}'s faction.`,
+        ar: `🔀 دفع ${actor.name} عملتين للخزانة لتحويل انتماء ${tName} الفصائلي.`,
+      },
+      embezzle: {
+        en: `🏛️ ${actor.name} claims NOT holding DUKE to embezzle ${this.treasury} coin(s) from the Treasury!`,
+        ar: `🏛️ يصرّح ${actor.name} بعدم امتلاك الدوق (Duke) لاختلاس ${this.treasury} عملة من الخزانة!`,
       },
     };
     this.addLog({
@@ -1138,6 +1229,82 @@ export class CoupRoom {
     const cardIndex = claimedPlayer.influences.findIndex(
       (inf) => !inf.revealed && inf.role === claimedRole
     );
+    const isInverseClaim = context === 'ACTION' && this.pendingAction && this.pendingAction.inverseClaim;
+
+    if (isInverseClaim) {
+      const hasDuke = cardIndex !== -1;
+      if (!hasDuke) {
+        this.stats.truthProven++;
+        this.emitEvent({
+          kind: 'challenge_truth',
+          challengerId: challenger.id,
+          claimedId: claimedPlayer.id,
+          claimedRole,
+          context,
+          inverseClaim: true,
+        });
+        this.addLog({
+          type: 'challenge_fail',
+          en: `⚡ ${challenger.name} challenged ${claimedPlayer.name}'s Embezzle, but ${claimedPlayer.name} genuinely has NO ${claimedRole.toUpperCase()}! ${challenger.name} must lose an influence!`,
+          ar: `⚡ تحدى ${challenger.name} اختلاس ${claimedPlayer.name}، لكن ${claimedPlayer.name} لا يملك (${roleAr(claimedRole)}) بالفعل! يجب على ${challenger.name} خسارة بطاقة نفوذ!`,
+        });
+        this.pendingAction.challengeResolved = true;
+        this.promptLoseInfluence(challenger.id, 'EXECUTE_ACTION', {
+          en: `Lost challenge against ${claimedPlayer.name}'s Embezzle (no ${claimedRole.toUpperCase()})`,
+          ar: `خسارة التحدي ضد اختلاس ${claimedPlayer.name} (لا يملك ${roleAr(claimedRole)})`,
+        });
+        return { ok: true };
+      } else {
+        this.stats.bluffsCaught++;
+        const chStat = this.ensurePlayerStat(challenger.id);
+        if (chStat) chStat.bluffsCaughtByMe++;
+        const clStat = this.ensurePlayerStat(claimedPlayer.id);
+        if (clStat) clStat.timesCaughtBluffing++;
+        if (this.series && this.series.totalRounds > 1) {
+          this.series.scores[challenger.id] = (this.series.scores[challenger.id] || 0) + 1;
+        }
+        this.emitEvent({
+          kind: 'challenge_bluff',
+          challengerId: challenger.id,
+          claimedId: claimedPlayer.id,
+          claimedRole,
+          context,
+          refundedCoins: 0,
+          inverseClaim: true,
+        });
+        this.addLog({
+          type: 'challenge_win',
+          en: `🚨 BLUFF CAUGHT! ${challenger.name} caught ${claimedPlayer.name} holding ${claimedRole.toUpperCase()} while trying to Embezzle! ${claimedPlayer.name} must lose an influence!`,
+          ar: `🚨 كشف الكذبة! كشف ${challenger.name} أن ${claimedPlayer.name} يملك (${roleAr(claimedRole)}) رغم ادعائه الاختلاس! يجب على ${claimedPlayer.name} خسارة بطاقة نفوذ!`,
+        });
+
+        if (this.activeDecree && this.activeDecree.id === 'double_bounty') {
+          const bounty = Math.min(2, claimedPlayer.coins);
+          if (bounty > 0) {
+            claimedPlayer.coins -= bounty;
+            challenger.coins += bounty;
+            this.emitEvent({
+              kind: 'coin_steal',
+              actorId: challenger.id,
+              targetId: claimedPlayer.id,
+              amount: bounty,
+              actionId: 'double_bounty',
+            });
+            this.addLog({
+              type: 'decree',
+              en: `⚖️ Double Bounty! ${challenger.name} claims ${bounty} coin(s) from ${claimedPlayer.name}.`,
+              ar: `⚖️ ثمن الكذب مضاعف! حصل ${challenger.name} على ${bounty} عملة من ${claimedPlayer.name}.`,
+            });
+          }
+        }
+
+        this.promptLoseInfluence(claimedPlayer.id, 'END_TURN', {
+          en: `Caught holding ${claimedRole.toUpperCase()} during Embezzle by ${challenger.name}`,
+          ar: `انكشف امتلاكه لـ (${roleAr(claimedRole)}) أثناء الاختلاس بواسطة ${challenger.name}`,
+        });
+        return { ok: true };
+      }
+    }
 
     if (cardIndex !== -1) {
       const oldRole = claimedPlayer.influences[cardIndex].role;
@@ -1525,6 +1692,64 @@ export class CoupRoom {
         return { ok: true };
       }
 
+      case 'convert_self': {
+        actor.faction = actor.faction === 'loyalist' ? 'reformist' : 'loyalist';
+        const fMeta = FACTIONS[actor.faction] || { en: actor.faction, ar: actor.faction, icon: '⚖️' };
+        this.emitEvent({
+          kind: 'faction_converted',
+          actorId: actor.id,
+          targetId: actor.id,
+          faction: actor.faction,
+          treasury: this.treasury,
+        });
+        this.addLog({
+          type: 'effect',
+          en: `${fMeta.icon} ${actor.name} switched allegiance to ${fMeta.en}.`,
+          ar: `${fMeta.icon} غيّر ${actor.name} انتماءه إلى (${fMeta.ar}).`,
+        });
+        this.advanceTurn();
+        return { ok: true };
+      }
+
+      case 'convert_other': {
+        if (target && target.alive) {
+          target.faction = target.faction === 'loyalist' ? 'reformist' : 'loyalist';
+          const fMeta = FACTIONS[target.faction] || { en: target.faction, ar: target.faction, icon: '🔀' };
+          this.emitEvent({
+            kind: 'faction_converted',
+            actorId: actor.id,
+            targetId: target.id,
+            faction: target.faction,
+            treasury: this.treasury,
+          });
+          this.addLog({
+            type: 'effect',
+            en: `${fMeta.icon} ${actor.name} converted ${target.name} to ${fMeta.en}.`,
+            ar: `${fMeta.icon} حوّل ${actor.name} انتماء ${target.name} إلى (${fMeta.ar}).`,
+          });
+        }
+        this.advanceTurn();
+        return { ok: true };
+      }
+
+      case 'embezzle': {
+        const amount = this.treasury;
+        this.treasury = 0;
+        actor.coins += amount;
+        this.emitEvent({
+          kind: 'treasury_embezzled',
+          actorId: actor.id,
+          amount,
+        });
+        this.addLog({
+          type: 'effect',
+          en: `🏛️ ${actor.name} embezzled ${amount} coin(s) from the Treasury!`,
+          ar: `🏛️ اختلس ${actor.name} ${amount} عملة من الخزانة!`,
+        });
+        this.advanceTurn();
+        return { ok: true };
+      }
+
       case 'examine': {
         if (!target || !target.alive) {
           this.advanceTurn();
@@ -1562,6 +1787,64 @@ export class CoupRoom {
         }
         this.refreshPhaseDeadline();
         this.bumpVersion();
+        return { ok: true };
+      }
+
+      case 'convert_self': {
+        actor.faction = actor.faction === 'loyalist' ? 'reformist' : 'loyalist';
+        const fMeta = FACTIONS[actor.faction] || { en: actor.faction, ar: actor.faction, icon: '⚖️' };
+        this.emitEvent({
+          kind: 'faction_converted',
+          actorId: actor.id,
+          targetId: actor.id,
+          faction: actor.faction,
+          treasury: this.treasury,
+        });
+        this.addLog({
+          type: 'effect',
+          en: `${fMeta.icon} ${actor.name} switched allegiance to ${fMeta.en}.`,
+          ar: `${fMeta.icon} غيّر ${actor.name} انتماءه إلى (${fMeta.ar}).`,
+        });
+        this.advanceTurn();
+        return { ok: true };
+      }
+
+      case 'convert_other': {
+        if (target && target.alive) {
+          target.faction = target.faction === 'loyalist' ? 'reformist' : 'loyalist';
+          const fMeta = FACTIONS[target.faction] || { en: target.faction, ar: target.faction, icon: '🔀' };
+          this.emitEvent({
+            kind: 'faction_converted',
+            actorId: actor.id,
+            targetId: target.id,
+            faction: target.faction,
+            treasury: this.treasury,
+          });
+          this.addLog({
+            type: 'effect',
+            en: `${fMeta.icon} ${actor.name} converted ${target.name} to ${fMeta.en}.`,
+            ar: `${fMeta.icon} حوّل ${actor.name} انتماء ${target.name} إلى (${fMeta.ar}).`,
+          });
+        }
+        this.advanceTurn();
+        return { ok: true };
+      }
+
+      case 'embezzle': {
+        const amount = this.treasury;
+        this.treasury = 0;
+        actor.coins += amount;
+        this.emitEvent({
+          kind: 'treasury_embezzled',
+          actorId: actor.id,
+          amount,
+        });
+        this.addLog({
+          type: 'effect',
+          en: `🏛️ ${actor.name} embezzled ${amount} coin(s) from the Treasury!`,
+          ar: `🏛️ اختلس ${actor.name} ${amount} عملة من الخزانة!`,
+        });
+        this.advanceTurn();
         return { ok: true };
       }
 

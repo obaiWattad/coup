@@ -5,6 +5,7 @@
 
 const STORAGE_KEY = 'coup_obai_profile_v1';
 const MAX_RECORDED_KEYS = 40;
+const MAX_SOLVED_PUZZLES = 100;
 
 export const THEMES = [
   {
@@ -87,6 +88,11 @@ function createDefaultProfile() {
     inquisitorGames: 0,
     seriesWon: 0,
     roleWins: {},
+    puzzlesSolved: 0,
+    dailyPuzzleStreak: 0,
+    bestPuzzleStreak: 0,
+    lastDailyPuzzleDate: null,
+    solvedPuzzleIds: [],
     theme: 'obsidian',
     cardFrame: 'classic',
     recordedMatchKeys: [],
@@ -130,6 +136,15 @@ function normalizeProfile(raw) {
     roleWins: raw.roleWins && typeof raw.roleWins === 'object' && !Array.isArray(raw.roleWins)
       ? { ...raw.roleWins }
       : {},
+    puzzlesSolved: Math.max(0, Number(raw.puzzlesSolved) || 0),
+    dailyPuzzleStreak: Math.max(0, Number(raw.dailyPuzzleStreak) || 0),
+    bestPuzzleStreak: Math.max(0, Number(raw.bestPuzzleStreak) || 0),
+    lastDailyPuzzleDate: typeof raw.lastDailyPuzzleDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.lastDailyPuzzleDate)
+      ? raw.lastDailyPuzzleDate
+      : null,
+    solvedPuzzleIds: Array.isArray(raw.solvedPuzzleIds)
+      ? raw.solvedPuzzleIds.filter((id) => typeof id === 'string' && id.length > 0).slice(-MAX_SOLVED_PUZZLES)
+      : [],
     theme: typeof raw.theme === 'string' && THEMES.some((t) => t.id === raw.theme)
       ? raw.theme
       : 'obsidian',
@@ -212,7 +227,8 @@ export function computeRank(profile = getProfile()) {
     p.wins * 60 +
     p.bluffsCaught * 20 +
     p.bluffsSucceeded * 15 +
-    p.seriesWon * 80;
+    p.seriesWon * 80 +
+    p.puzzlesSolved * 35;
 
   let idx = 0;
   for (let i = 0; i < RANKS.length; i++) {
@@ -297,6 +313,76 @@ export function recordMatchResult(state, myPlayerId) {
   return { recorded: true, profile };
 }
 
+function getPreviousUtcDayKey(dateKey) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ''));
+  if (!match) return null;
+  const prev = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) - 86400000);
+  const yyyy = prev.getUTCFullYear();
+  const mm = String(prev.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(prev.getUTCDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function recordPuzzleResult({ dateKey, puzzleId, isDaily = true } = {}) {
+  const profile = getProfile();
+  if (!puzzleId) {
+    return {
+      recorded: false,
+      alreadySolved: false,
+      streak: profile.dailyPuzzleStreak,
+      xpGained: 0,
+      profile,
+    };
+  }
+
+  if (isDaily && dateKey && profile.lastDailyPuzzleDate === dateKey) {
+    return {
+      recorded: false,
+      alreadySolved: true,
+      streak: profile.dailyPuzzleStreak,
+      xpGained: 0,
+      profile,
+    };
+  }
+
+  if (!isDaily && profile.solvedPuzzleIds.includes(puzzleId)) {
+    return {
+      recorded: false,
+      alreadySolved: true,
+      streak: profile.dailyPuzzleStreak,
+      xpGained: 0,
+      profile,
+    };
+  }
+
+  if (isDaily && dateKey) {
+    const prevDayKey = getPreviousUtcDayKey(dateKey);
+    if (prevDayKey && profile.lastDailyPuzzleDate === prevDayKey) {
+      profile.dailyPuzzleStreak += 1;
+    } else {
+      profile.dailyPuzzleStreak = 1;
+    }
+    profile.bestPuzzleStreak = Math.max(profile.bestPuzzleStreak, profile.dailyPuzzleStreak);
+    profile.lastDailyPuzzleDate = dateKey;
+  }
+
+  let xpGained = 0;
+  if (!profile.solvedPuzzleIds.includes(puzzleId)) {
+    profile.solvedPuzzleIds = [...profile.solvedPuzzleIds, puzzleId].slice(-MAX_SOLVED_PUZZLES);
+    profile.puzzlesSolved += 1;
+    xpGained = 35;
+  }
+
+  writeStorage(profile);
+  return {
+    recorded: true,
+    alreadySolved: false,
+    streak: profile.dailyPuzzleStreak,
+    xpGained,
+    profile,
+  };
+}
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -348,6 +434,11 @@ export function renderProfileModal(containerEl, lang = 'ar', onThemeChanged) {
       sub: isAr
         ? `${profile.coups} انقلاب · ${profile.assassinations} اغتيال`
         : `${profile.coups} Coups · ${profile.assassinations} Hits`,
+    },
+    {
+      label: isAr ? 'ألغاز يومية' : 'Daily Puzzles',
+      value: profile.puzzlesSolved,
+      sub: isAr ? `سلسلة: ${profile.dailyPuzzleStreak}` : `Streak: ${profile.dailyPuzzleStreak}`,
     },
   ];
 

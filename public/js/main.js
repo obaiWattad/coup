@@ -110,7 +110,13 @@ export function handleIncomingState(state) {
   if (!state) return;
 
   // Reset FX state when switching rooms
-  if (store.roomState && store.roomState.roomCode !== state.roomCode && fxEngine) {
+  if (
+    store.roomState &&
+    state.roomCode &&
+    store.roomState.roomCode &&
+    store.roomState.roomCode !== state.roomCode &&
+    fxEngine
+  ) {
     fxEngine.reset();
   }
 
@@ -251,7 +257,7 @@ function bootstrap() {
       updateHomeTabUI();
       const errorMap = {
         ROOM_FULL:
-          store.lang === 'ar' ? 'الغرفة ممتلئة (6/6 لاعبين).' : 'Room is full (6/6 players).',
+          store.lang === 'ar' ? 'الغرفة ممتلئة.' : 'Room is full.',
         GAME_ALREADY_IN_PROGRESS:
           store.lang === 'ar'
             ? 'اللعبة بدأت بالفعل في هذه الغرفة.'

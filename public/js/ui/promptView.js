@@ -69,6 +69,30 @@ const UI_ACTION_META = {
     shortEn: 'Examine',
     claimedRole: 'inquisitor',
   },
+  convert_self: {
+    ...FX_ACTION_META.convert_self,
+    ar: 'تغيير الانتماء (-1)',
+    en: 'Convert Self (-1)',
+    shortAr: 'تغيير الانتماء',
+    shortEn: 'Convert Self',
+    claimedRole: null,
+  },
+  convert_other: {
+    ...FX_ACTION_META.convert_other,
+    ar: 'تحويل لاعب (-2)',
+    en: 'Convert Player (-2)',
+    shortAr: 'تحويل لاعب',
+    shortEn: 'Convert Player',
+    claimedRole: null,
+  },
+  embezzle: {
+    ...FX_ACTION_META.embezzle,
+    ar: 'اختلاس الخزانة',
+    en: 'Embezzle Treasury',
+    shortAr: 'اختلاس',
+    shortEn: 'Embezzle',
+    claimedRole: 'duke',
+  },
 };
 
 function getEffectiveSpec(state, actionId) {
@@ -403,9 +427,21 @@ function renderActionReactionPrompt({ state, me, container, actions }) {
   const isFreshSummon = arenaSig !== store.lastArenaCardSig;
   store.lastArenaCardSig = arenaSig;
 
-  const claimedRole = act.claimedRole || actMeta.claimedRole || null;
+  const isEmbezzle = act.type === 'embezzle';
+  const claimedRole = isEmbezzle ? null : act.claimedRole || actMeta.claimedRole || null;
   const claimedMeta = claimedRole ? ROLE_META[claimedRole] : null;
-  const arenaCardHtml = claimedMeta
+  const arenaCardHtml = isEmbezzle
+    ? `
+      <div class="arena-card-stage">
+        <div class="arena-emblem-card tone-gold ${isFreshSummon ? 'animate-summon' : ''}">
+          ${isFreshSummon ? '<div class="arena-card-aura"></div>' : ''}
+          <span class="arena-emblem-icon">🏛️</span>
+          <span class="arena-emblem-title">${lang === 'ar' ? actMeta.ar : actMeta.en}</span>
+          <span class="arena-emblem-sub">+${state.treasury || 0} 🪙</span>
+        </div>
+      </div>
+    `
+    : claimedMeta
     ? `
       <div class="arena-card-stage">
         <div class="arena-active-card role-${claimedRole} ${isFreshSummon ? 'animate-summon' : ''} ${
@@ -432,6 +468,26 @@ function renderActionReactionPrompt({ state, me, container, actions }) {
       </div>
     `;
 
+  const heroHeadlineHtml = isEmbezzle
+    ? lang === 'ar'
+      ? `${escapeHtml(actor ? actor.name : '')} يدّعي أنه لا يملك الدوق لاختلاس الخزانة (+${state.treasury || 0} 🪙)!`
+      : `${escapeHtml(actor ? actor.name : '')} claims NO Duke to Embezzle Treasury (+${state.treasury || 0} 🪙)!`
+    : lang === 'ar'
+    ? `${escapeHtml(actor ? actor.name : '')} يلعب ${actionLabel}${
+        target ? ` ضد ${escapeHtml(target.name)}` : ''
+      }`
+    : `${escapeHtml(actor ? actor.name : '')} plays ${actionLabel}${
+        target ? ` on ${escapeHtml(target.name)}` : ''
+      }`;
+
+  const challengeBtnText = isEmbezzle
+    ? lang === 'ar'
+      ? 'تحدي (معه دوق!)'
+      : 'Challenge (Has Duke!)'
+    : lang === 'ar'
+    ? 'تحدي (كذاب)!'
+    : 'Challenge!';
+
   container.innerHTML = `
     <div class="reaction-stage-stack">
       ${arenaCardHtml}
@@ -443,15 +499,7 @@ function renderActionReactionPrompt({ state, me, container, actions }) {
         }
         ${provenBadge}
         <div class="reaction-hero-title" style="text-align:center;">
-          ${
-            lang === 'ar'
-              ? `${escapeHtml(actor ? actor.name : '')} يلعب ${actionLabel}${
-                  target ? ` ضد ${escapeHtml(target.name)}` : ''
-                }`
-              : `${escapeHtml(actor ? actor.name : '')} plays ${actionLabel}${
-                  target ? ` on ${escapeHtml(target.name)}` : ''
-                }`
-          }
+          ${heroHeadlineHtml}
         </div>
 
         ${
@@ -472,7 +520,7 @@ function renderActionReactionPrompt({ state, me, container, actions }) {
                 ${
                   canChallenge
                     ? `<button class="react-btn challenge" id="btn-challenge-action" ${haveIPassed ? 'disabled' : ''}>
-                         🚨 ${lang === 'ar' ? 'تحدي (كذاب)!' : 'Challenge!'}
+                         🚨 ${challengeBtnText}
                        </button>`
                     : ''
                 }

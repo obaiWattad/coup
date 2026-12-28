@@ -44,9 +44,9 @@ test('Room creation, join limits (max 6), add/remove bot, reorderPlayers, and st
   assert.ok(room.stateVersion >= 1);
 
   assert.equal(ROLES.length, 5);
-  assert.equal(PLAYER_COLORS.length, 6);
+  assert.equal(PLAYER_COLORS.length, 10);
   assert.equal(ACTIVE_TIMED_STATES.has('TURN_START'), true);
-  assert.equal(Object.keys(ACTIONS).length, 8);
+  assert.equal(Object.keys(ACTIONS).length, 11);
   assert.ok(ACTIONS.examine && Array.isArray(ACTIONS.examine.modes) && ACTIONS.examine.modes.includes('inquisitor'));
 
   room.addPlayer('p2', 'Player 2');

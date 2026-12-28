@@ -276,6 +276,22 @@ export class CoupSoundEngine {
     this._tone(1320, { type: 'sine', duration: 0.09, gain: 0.1, delay: 0.02 });
   }
 
+  factionConvert() {
+    // Crisp balanced two-tone chime suggesting allegiance flip
+    this._tone(440, { type: 'triangle', duration: 0.14, gain: 0.18, delay: 0, attack: 0.006, endFreq: 554.37 });
+    this._tone(659.25, { type: 'sine', duration: 0.22, gain: 0.16, delay: 0.09, attack: 0.006, endFreq: 587.33 });
+  }
+
+  embezzle() {
+    // Rich vault coin cascade — 4 ascending shimmering chimes + soft metallic noise
+    this._noise({ duration: 0.18, gain: 0.09, filterType: 'highpass', freq: 2600, endFreq: 4800, delay: 0.02 });
+    const notes = [783.99, 987.77, 1174.66, 1567.98];
+    notes.forEach((f, idx) => {
+      this._tone(f, { type: 'sine', duration: 0.2, gain: 0.15, delay: idx * 0.055, attack: 0.005 });
+      this._tone(f * 1.5, { type: 'triangle', duration: 0.14, gain: 0.06, delay: idx * 0.055 + 0.015 });
+    });
+  }
+
   playForEvent(ev) {
     if (!ev || !this.enabled) return;
     switch (ev.kind) {
@@ -340,6 +356,12 @@ export class CoupSoundEngine {
         break;
       case 'examine_resolved':
         this.cardFlip();
+        break;
+      case 'faction_converted':
+        this.factionConvert();
+        break;
+      case 'treasury_embezzled':
+        this.embezzle();
         break;
       case 'victory':
         this.victory();

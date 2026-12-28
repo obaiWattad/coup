@@ -25,21 +25,21 @@
   <meta name="twitter:image" content="https://obaiwattad.github.io/coup/assets/cards/modern-contessa.jpg" />
 
   <link rel="icon" type="image/jpeg" href="assets/cards/modern-contessa.jpg" />
-  <link rel="stylesheet" href="css/tokens.css?v=20261228g" />
-  <link rel="stylesheet" href="css/base.css?v=20261228g" />
-  <link rel="stylesheet" href="css/lobby.css?v=20261228g" />
-  <link rel="stylesheet" href="css/table.css?v=20261228g" />
-  <link rel="stylesheet" href="css/stage.css?v=20261228g" />
-  <link rel="stylesheet" href="css/modals.css?v=20261228g" />
-  <link rel="stylesheet" href="css/fx-duel.css?v=20261228g" />
-  <link rel="stylesheet" href="css/themes.css?v=20261228h" />
-  <link rel="stylesheet" href="css/mobile.css?v=20261228h" />
+  <link rel="stylesheet" href="css/tokens.css?v=20261228i" />
+  <link rel="stylesheet" href="css/base.css?v=20261228i" />
+  <link rel="stylesheet" href="css/lobby.css?v=20261228i" />
+  <link rel="stylesheet" href="css/table.css?v=20261228i" />
+  <link rel="stylesheet" href="css/stage.css?v=20261228i" />
+  <link rel="stylesheet" href="css/modals.css?v=20261228i" />
+  <link rel="stylesheet" href="css/fx-duel.css?v=20261228i" />
+  <link rel="stylesheet" href="css/themes.css?v=20261228j" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261228j" />
   <!-- MQTT-over-WSS for Reliable Serverless Multiplayer (with unpkg fallback) -->
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" defer onerror="(function(){var s=document.createElement('script');s.src='https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';s.defer=true;document.head.appendChild(s);})();"></script>
   <!-- PeerJS Backup P2P Transport -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <!-- Main Application Entry (Native ES Modules) -->
-  <script type="module" src="js/main.js?v=20261228g"></script>
+  <script type="module" src="js/main.js?v=20261228i"></script>
 </head>
 <body dir="rtl">
   <div class="starfield"></div>
@@ -101,6 +101,11 @@
           <button class="settings-item" id="btn-open-profile">
             <span data-i18n="nav_profile">🏅 ملفي وإنجازاتي</span>
             <strong id="profile-rank-mini">—</strong>
+          </button>
+
+          <button class="settings-item" id="btn-menu-daily-puzzle">
+            <span data-i18n="nav_daily_puzzle">🧩 لغز الخداع اليومي</span>
+            <strong id="menu-daily-puzzle-streak">—</strong>
           </button>
 
           <button class="settings-item" id="btn-cycle-theme">
@@ -189,6 +194,11 @@
               <span>🤖</span>
               <span data-i18n="btn_quick_bots">تجربة سريعة ضد الكمبيوتر (Bots)</span>
             </button>
+            <button class="secondary-btn full-width-btn daily-puzzle-home-btn" id="btn-open-daily-puzzle" type="button">
+              <span>🧩</span>
+              <span data-i18n="btn_daily_puzzle">لغز الخداع اليومي</span>
+              <span class="daily-puzzle-badge" id="daily-puzzle-badge"></span>
+            </button>
             <button class="secondary-btn full-width-btn" id="btn-home-share">
               <span>📣</span>
               <span data-i18n="btn_share_app">مشاركة رابط اللعبة</span>
@@ -228,7 +238,7 @@
         <div class="lobby-section-header">
           <div style="font-weight: 800;">
             <span data-i18n="players_in_room">اللاعبون</span>
-            (<span id="lobby-player-count">1</span>/6)
+            (<span id="lobby-player-count">1</span>/<span id="lobby-max-players">6</span>)
           </div>
           <div id="lobby-host-controls" style="display: flex; gap: 0.5rem;">
             <button class="secondary-btn compact" id="btn-add-bot">
@@ -260,6 +270,14 @@
             <div class="lobby-setting-chips">
               <button type="button" class="setting-chip active" data-decrees="0" data-i18n="decrees_off">إيقاف</button>
               <button type="button" class="setting-chip" data-decrees="1" data-i18n="decrees_on">تفعيل</button>
+            </div>
+          </div>
+
+          <div class="lobby-setting-row" id="lobby-reformation-selector">
+            <span class="lobby-setting-label">⚖️ <span data-i18n="lobby_reformation_label">الإصلاح والفصائل (10)</span></span>
+            <div class="lobby-setting-chips">
+              <button type="button" class="setting-chip active" data-reformation="0" data-i18n="decrees_off">إيقاف</button>
+              <button type="button" class="setting-chip" data-reformation="1" data-i18n="decrees_on">تفعيل</button>
             </div>
           </div>
 
@@ -307,6 +325,7 @@
             <div class="status-meta-pills">
               <span class="series-pill" id="series-round-pill" style="display: none;"></span>
               <span class="decree-pill" id="active-decree-pill" style="display: none;"></span>
+              <span class="treasury-pill" id="treasury-reserve-pill" style="display: none;"></span>
             </div>
           </div>
 
@@ -364,6 +383,8 @@
               <strong id="my-coins-count">2</strong>
               <span data-i18n="coins_word">عملات</span>
             </div>
+
+            <span class="faction-pill" id="my-faction-pill" style="display: none;"></span>
 
             <div class="hand-hint-text" data-i18n="click_card_hint">
               💡 اضغط على أي بطاقة لعرض تفاصيلها وقدراتها
@@ -518,6 +539,18 @@
               <td data-col="effect">—</td>
               <td data-col="counter" data-i18n="cs_cnt_contessa">تمنع الاغتيال</td>
             </tr>
+            <tr class="cheatsheet-row cs-reformation">
+              <td data-col="influence">⚖️ REFORMATION</td>
+              <td data-col="action"><strong>CONVERT (تغيير الانتماء)</strong></td>
+              <td data-col="effect">ادفع 1 🪙 لنفسك أو 2 🪙 لخصم للخزانة لتغيير الفصيل</td>
+              <td data-col="counter">—</td>
+            </tr>
+            <tr class="cheatsheet-row cs-reformation">
+              <td data-col="influence">🏛️ NO DUKE (بلا دوق)</td>
+              <td data-col="action"><strong>EMBEZZLE (اختلاس الخزانة)</strong></td>
+              <td data-col="effect">اسحب عملات الخزانة إذا لم يكن معك الدوق</td>
+              <td data-col="counter">تُتحدى إذا كنت تملك الدوق</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -613,6 +646,17 @@
         <button class="secondary-btn compact" data-close-modal="modal-profile">✖</button>
       </div>
       <div id="profile-modal-body" class="profile-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ================= ON-DEMAND MODAL 8: DAILY BLUFF PUZZLE ================= -->
+  <div class="modal-backdrop" id="modal-daily-puzzle">
+    <div class="modal-box daily-puzzle-modal">
+      <div class="modal-header">
+        <h3 data-i18n="daily_puzzle_title">🧩 لغز الخداع اليومي</h3>
+        <button class="secondary-btn compact" data-close-modal="modal-daily-puzzle">✖</button>
+      </div>
+      <div id="daily-puzzle-body" class="daily-puzzle-body"></div>
     </div>
   </div>
 

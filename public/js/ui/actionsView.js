@@ -66,7 +66,45 @@ const UI_ACTION_META = {
     shortEn: 'Examine',
     claimedRole: 'inquisitor',
   },
+  convert_self: {
+    ...FX_ACTION_META.convert_self,
+    ar: 'تغيير الانتماء (-1)',
+    en: 'Convert Self (-1)',
+    shortAr: 'تغيير الانتماء',
+    shortEn: 'Convert Self',
+    claimedRole: null,
+  },
+  convert_other: {
+    ...FX_ACTION_META.convert_other,
+    ar: 'تحويل لاعب (-2)',
+    en: 'Convert Player (-2)',
+    shortAr: 'تحويل لاعب',
+    shortEn: 'Convert Player',
+    claimedRole: null,
+  },
+  embezzle: {
+    ...FX_ACTION_META.embezzle,
+    ar: 'اختلاس الخزانة',
+    en: 'Embezzle Treasury',
+    shortAr: 'اختلاس',
+    shortEn: 'Embezzle',
+    claimedRole: 'duke',
+  },
 };
+
+function getValidTargets(state, me, actionId) {
+  return state.players.filter(
+    (p) =>
+      p.alive &&
+      p.id !== me.id &&
+      (actionId !== 'steal' || p.coins > 0) &&
+      (!state.settings?.reformation ||
+        state.allSameFaction ||
+        actionId === 'convert_other' ||
+        !me?.faction ||
+        p.faction !== me.faction)
+  );
+}
 
 export function renderActionButtons(state, me, isMyTurn, actions = {}) {
   const panel = el('my-turn-actions-panel');
@@ -101,9 +139,7 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
       ar: store.selectedAction,
       en: store.selectedAction,
     };
-    const validTargets = state.players.filter(
-      (p) => p.alive && p.id !== myPlayerId && (store.selectedAction !== 'steal' || p.coins > 0)
-    );
+    const validTargets = getValidTargets(state, me, store.selectedAction);
 
     if (hintBadge) {
       hintBadge.style.display = 'inline-block';
@@ -202,7 +238,7 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
       badgeAr: `-${coupCost} عملات`,
       badgeEn: `-${coupCost} Coins`,
       claimedRole: null,
-      disabled: coins < coupCost,
+      disabled: coins < coupCost || getValidTargets(state, me, 'coup').length === 0,
       needsTarget: true,
     },
     {
@@ -224,7 +260,8 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
       badgeAr: `-${assassinateCost} عملات`,
       badgeEn: `-${assassinateCost} Coins`,
       claimedRole: 'assassin',
-      disabled: mustCoup || coins < assassinateCost,
+      disabled:
+        mustCoup || coins < assassinateCost || getValidTargets(state, me, 'assassinate').length === 0,
       needsTarget: true,
     },
     {
@@ -235,8 +272,7 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
       badgeAr: 'سرقة 2 🪙',
       badgeEn: 'Steal 2 🪙',
       claimedRole: 'captain',
-      disabled:
-        mustCoup || !state.players.some((p) => p.alive && p.id !== myPlayerId && p.coins > 0),
+      disabled: mustCoup || getValidTargets(state, me, 'steal').length === 0,
       needsTarget: true,
     },
     isInquisitor
@@ -272,8 +308,45 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
             badgeAr: 'رؤية بطاقة خصم',
             badgeEn: 'Peek 1 Card',
             claimedRole: 'inquisitor',
-            disabled: mustCoup,
+            disabled: mustCoup || getValidTargets(state, me, 'examine').length === 0,
             needsTarget: true,
+          },
+        ]
+      : []),
+    ...(state.settings && state.settings.reformation
+      ? [
+          {
+            id: 'convert_self',
+            roleClass: 'role-reformation',
+            nameAr: '⚖️ تغيير انتمائي',
+            nameEn: '⚖️ Convert Self',
+            badgeAr: '-1 🪙 → الخزانة',
+            badgeEn: '-1 🪙 → Treasury',
+            claimedRole: null,
+            disabled: mustCoup || coins < 1,
+            needsTarget: false,
+          },
+          {
+            id: 'convert_other',
+            roleClass: 'role-reformation',
+            nameAr: '🔀 تحويل لاعب',
+            nameEn: '🔀 Convert Player',
+            badgeAr: '-2 🪙 → الخزانة',
+            badgeEn: '-2 🪙 → Treasury',
+            claimedRole: null,
+            disabled: mustCoup || coins < 2 || getValidTargets(state, me, 'convert_other').length === 0,
+            needsTarget: true,
+          },
+          {
+            id: 'embezzle',
+            roleClass: 'role-reformation',
+            nameAr: '🏛️ اختلاس الخزانة',
+            nameEn: '🏛️ Embezzle',
+            badgeAr: `+${state.treasury || 0} 🪙 (بلا دوق)`,
+            badgeEn: `+${state.treasury || 0} 🪙 (No Duke)`,
+            claimedRole: 'duke',
+            disabled: mustCoup || !(state.treasury > 0),
+            needsTarget: false,
           },
         ]
       : []),
@@ -291,7 +364,8 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
     mustCoupBanner +
     actionItems
       .map((item) => {
-        const hasInHand = item.claimedRole && myUnrevealedRoles.includes(item.claimedRole);
+        const hasInHand =
+          item.id !== 'embezzle' && item.claimedRole && myUnrevealedRoles.includes(item.claimedRole);
         const coupReady = item.id === 'coup' && coins >= coupCost;
         const hasThumb = Boolean(item.claimedRole);
         const classes = [
@@ -346,9 +420,7 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
         return;
       }
 
-      const validTargets = state.players.filter(
-        (p) => p.alive && p.id !== myPlayerId && (actionId !== 'steal' || p.coins > 0)
-      );
+      const validTargets = getValidTargets(state, me, actionId);
       if (validTargets.length === 1) {
         store.selectedAction = null;
         if (hintBadge) hintBadge.style.display = 'none';

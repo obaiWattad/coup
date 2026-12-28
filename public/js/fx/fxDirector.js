@@ -354,6 +354,45 @@ export class CoupFXEngine {
         break;
       }
 
+      case 'faction_converted': {
+        const subjectId = ev.targetId || ev.playerId || ev.actorId;
+        const subjectName = this._playerName(state, subjectId);
+        const subjectRect = subjectId ? this.getPlayerRect(subjectId, myPlayerId) : null;
+        const faction = ev.newFaction || ev.faction || 'loyalist';
+        const isLoyalist = faction === 'loyalist';
+        const icon = isLoyalist ? '🛡️' : '🔥';
+        const factionLabel = isLoyalist
+          ? (ar ? 'الموالون' : 'Loyalist')
+          : (ar ? 'الإصلاحيون' : 'Reformist');
+        this.pulseTarget(subjectId, myPlayerId, 'fx-shield');
+        this.burstSparks(subjectRect || this.getCenterRect(), isLoyalist ? '#3b82f6' : '#f97316', 12);
+        this.showCallout(icon, subjectName, `${icon} ${factionLabel}`, isLoyalist ? 'cyan' : 'gold');
+        if (sfx && typeof sfx.playForEvent !== 'function') {
+          sfx.factionConvert?.();
+        }
+        break;
+      }
+
+      case 'treasury_embezzled': {
+        const amount = Number(ev.amount || 0);
+        this.flyCoins(treasury, actorRect, Math.min(5, Math.max(1, amount)));
+        if (amount > 0) {
+          this.floatDelta(actorRect, `+${amount} 🪙`, 'gold');
+        }
+        this.pulseTarget(ev.actorId, myPlayerId, 'fx-gold');
+        this.burstSparks(actorRect || this.getCenterRect(), '#fbbf24', 18);
+        this.showCallout(
+          '🏛️',
+          actorName,
+          ar ? `🏛️ +${amount} 🪙 من الخزانة` : `🏛️ +${amount} 🪙 Embezzled`,
+          'gold'
+        );
+        if (sfx && typeof sfx.playForEvent !== 'function') {
+          sfx.embezzle?.();
+        }
+        break;
+      }
+
       case 'block_declared': {
         this.pulseTarget(ev.actorId, myPlayerId, 'fx-shield');
         this.burstSparks(actorRect, '#a855f7', 12);

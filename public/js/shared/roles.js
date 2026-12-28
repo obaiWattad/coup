@@ -85,6 +85,11 @@ export const ROYAL_DECREES = {
   },
 };
 
+export const FACTIONS = {
+  loyalist: { id: 'loyalist', icon: '🛡️', ar: 'الموالون', en: 'Loyalist', color: '#3b82f6' },
+  reformist: { id: 'reformist', icon: '🔥', ar: 'الإصلاحيون', en: 'Reformist', color: '#f97316' },
+};
+
 export const PLAYER_COLORS = [
   '#f59e0b', // Amber/Gold
   '#8b5cf6', // Violet
@@ -92,6 +97,10 @@ export const PLAYER_COLORS = [
   '#06b6d4', // Cyan
   '#10b981', // Emerald
   '#ef4444', // Crimson
+  '#f97316', // Orange
+  '#14b8a6', // Teal
+  '#6366f1', // Indigo
+  '#eab308', // Yellow
 ];
 
 export const ROLE_META = {
@@ -176,8 +185,8 @@ export const ROLE_META = {
     icon: '👁️',
     color: '#14b8a6',
     fxColor: '#14b8a6',
-    originalImg: 'assets/cards/modern-inquisitor.svg',
-    hdImg: 'assets/cards/inquisitor.svg',
+    originalImg: 'assets/cards/modern-inquisitor.jpg',
+    hdImg: 'assets/cards/inquisitor.jpg',
     actionAr: 'فحص سري: انظر لبطاقة خصم وأجبره على تبديلها أو إبقائها، أو بدّل بطاقة واحدة من الكومة.',
     actionEn: 'Examine: Secretly inspect 1 opponent card and force a swap or let them keep it, OR exchange 1 card with the deck.',
     blockAr: 'يمنع القبطان من سرقة عملاتك.',
@@ -196,6 +205,9 @@ export const ACTION_META = {
   steal: { ar: 'سرقة', en: 'Steal', icon: '⚓', role: 'captain', accent: '#38bdf8' },
   exchange: { ar: 'تبديل بطاقات', en: 'Exchange', icon: '🔄', role: 'ambassador', accent: '#a3e635' },
   examine: { ar: 'فحص سري', en: 'Examine', icon: '👁️', role: 'inquisitor', accent: '#14b8a6' },
+  convert_self: { ar: 'تغيير الانتماء', en: 'Convert Self', icon: '⚖️', role: null, accent: '#f97316' },
+  convert_other: { ar: 'تحويل لاعب', en: 'Convert Player', icon: '🔀', role: null, accent: '#3b82f6' },
+  embezzle: { ar: 'اختلاس الخزانة', en: 'Embezzle', icon: '🏛️', role: 'duke', accent: '#fbbf24' },
 };
 
 export function roleAr(role) {

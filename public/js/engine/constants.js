@@ -3,6 +3,7 @@ import {
   CLASSIC_ROLES,
   INQUISITOR_ROLES,
   ALL_ROLES,
+  FACTIONS,
   BOT_PERSONALITIES,
   ROYAL_DECREES,
   PLAYER_COLORS,
@@ -14,6 +15,7 @@ export {
   CLASSIC_ROLES,
   INQUISITOR_ROLES,
   ALL_ROLES,
+  FACTIONS,
   BOT_PERSONALITIES,
   ROYAL_DECREES,
   PLAYER_COLORS,
@@ -89,6 +91,37 @@ export const ACTIONS = {
     blockableBy: [],
     modes: ['inquisitor'],
   },
+  convert_self: {
+    id: 'convert_self',
+    cost: 1,
+    paysToTreasury: true,
+    claimedRole: null,
+    needsTarget: false,
+    challengeable: false,
+    blockableBy: [],
+    reformationOnly: true,
+  },
+  convert_other: {
+    id: 'convert_other',
+    cost: 2,
+    paysToTreasury: true,
+    claimedRole: null,
+    needsTarget: true,
+    ignoreFactionRestriction: true,
+    challengeable: false,
+    blockableBy: [],
+    reformationOnly: true,
+  },
+  embezzle: {
+    id: 'embezzle',
+    cost: 0,
+    claimedRole: 'duke',
+    inverseClaim: true,
+    needsTarget: false,
+    challengeable: true,
+    blockableBy: [],
+    reformationOnly: true,
+  },
 };
 
 export const ACTIVE_TIMED_STATES = new Set([
@@ -114,11 +147,18 @@ export function shuffle(array) {
   return arr;
 }
 
-export function createDeck(mode = 'classic') {
+export function getCopiesPerRole(playerCount = 6) {
+  if (playerCount >= 9) return 5;
+  if (playerCount >= 7) return 4;
+  return 3;
+}
+
+export function createDeck(mode = 'classic', playerCount = 6) {
   const deck = [];
   const activeRoles = getRolesForMode(mode);
+  const copies = getCopiesPerRole(playerCount);
   for (const role of activeRoles) {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < copies; i++) {
       deck.push(role);
     }
   }
