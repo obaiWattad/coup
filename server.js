@@ -22,8 +22,9 @@ const io = new Server(server, {
 const rooms = new Map();
 // Map socket.id -> { roomCode, playerId }
 const socketMeta = new Map();
-// Bot timers per roomCode
+// Bot timers & phase timeout timers per roomCode
 const botTimers = new Map();
+const phaseTimeoutTimers = new Map();
 
 function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -48,6 +49,23 @@ function broadcastRoomState(room) {
     }
   }
   scheduleBotStep(room);
+  schedulePhaseTimeout(room);
+}
+
+function schedulePhaseTimeout(room) {
+  if (!room) return;
+  if (phaseTimeoutTimers.has(room.roomCode)) {
+    clearTimeout(phaseTimeoutTimers.get(room.roomCode));
+    phaseTimeoutTimers.delete(room.roomCode);
+  }
+  if (!room.phaseDeadline || room.state === 'LOBBY' || room.state === 'GAME_OVER') return;
+  const delay = Math.max(50, room.phaseDeadline - Date.now() + 80);
+  const timer = setTimeout(() => {
+    phaseTimeoutTimers.delete(room.roomCode);
+    const acted = room.handleTimeout();
+    if (acted) broadcastRoomState(room);
+  }, delay);
+  phaseTimeoutTimers.set(room.roomCode, timer);
 }
 
 function scheduleBotStep(room) {
@@ -161,13 +179,29 @@ io.on('connection', (socket) => {
     if (!meta) return;
     const room = rooms.get(meta.roomCode);
     if (!room || room.hostId !== meta.playerId) return;
-    room.state = 'LOBBY';
-    room.pendingAction = null;
-    room.pendingBlock = null;
-    room.pendingLoss = null;
-    room.exchangePool = null;
-    if (typeof callback === 'function') callback({ ok: true });
+    const res = room.returnToLobby();
+    if (typeof callback === 'function') callback(res);
     broadcastRoomState(room);
+  });
+
+  socket.on('set_settings', (payload, callback) => {
+    const meta = socketMeta.get(socket.id);
+    if (!meta) return;
+    const room = rooms.get(meta.roomCode);
+    if (!room) return;
+    const res = room.setSettings(meta.playerId, payload || {});
+    if (typeof callback === 'function') callback(res);
+    if (res && !res.error) broadcastRoomState(room);
+  });
+
+  socket.on('replace_with_bot', ({ targetId }, callback) => {
+    const meta = socketMeta.get(socket.id);
+    if (!meta) return;
+    const room = rooms.get(meta.roomCode);
+    if (!room) return;
+    const res = room.replaceDisconnectedWithBot(meta.playerId, targetId);
+    if (typeof callback === 'function') callback(res);
+    if (res && !res.error) broadcastRoomState(room);
   });
 
   socket.on('declare_action', ({ actionId, targetId }, callback) => {
@@ -177,7 +211,7 @@ io.on('connection', (socket) => {
     if (!room) return;
     const res = room.declareAction(meta.playerId, actionId, targetId);
     if (typeof callback === 'function') callback(res);
-    broadcastRoomState(room);
+    if (res && !res.error) broadcastRoomState(room);
   });
 
   socket.on('pass_reaction', (_, callback) => {
@@ -187,7 +221,7 @@ io.on('connection', (socket) => {
     if (!room) return;
     const res = room.passReaction(meta.playerId);
     if (typeof callback === 'function') callback(res);
-    broadcastRoomState(room);
+    if (res && !res.error) broadcastRoomState(room);
   });
 
   socket.on('declare_block', ({ claimedRole }, callback) => {
@@ -197,7 +231,7 @@ io.on('connection', (socket) => {
     if (!room) return;
     const res = room.declareBlock(meta.playerId, claimedRole);
     if (typeof callback === 'function') callback(res);
-    broadcastRoomState(room);
+    if (res && !res.error) broadcastRoomState(room);
   });
 
   socket.on('declare_challenge', (_, callback) => {
@@ -207,7 +241,7 @@ io.on('connection', (socket) => {
     if (!room) return;
     const res = room.declareChallenge(meta.playerId);
     if (typeof callback === 'function') callback(res);
-    broadcastRoomState(room);
+    if (res && !res.error) broadcastRoomState(room);
   });
 
   socket.on('choose_loss', ({ cardIndex }, callback) => {
@@ -217,7 +251,7 @@ io.on('connection', (socket) => {
     if (!room) return;
     const res = room.chooseInfluenceToLose(meta.playerId, cardIndex);
     if (typeof callback === 'function') callback(res);
-    broadcastRoomState(room);
+    if (res && !res.error) broadcastRoomState(room);
   });
 
   socket.on('complete_exchange', ({ selectedIndices }, callback) => {
@@ -227,7 +261,7 @@ io.on('connection', (socket) => {
     if (!room) return;
     const res = room.completeExchange(meta.playerId, selectedIndices);
     if (typeof callback === 'function') callback(res);
-    broadcastRoomState(room);
+    if (res && !res.error) broadcastRoomState(room);
   });
 
   socket.on('send_reaction', ({ emoji, text }) => {

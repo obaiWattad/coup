@@ -613,3 +613,93 @@
     overflow-y: visible;
   }
 }
+
+/* ================= MOBILE POLISH FOR NEW FX & TRACKER COMPONENTS ================= */
+@media (max-width: 768px) {
+  #btn-card-tracker {
+    flex-shrink: 0;
+    padding: 0.28rem 0.5rem;
+    font-size: 0.74rem;
+    min-height: 30px;
+  }
+
+  .card-tracker-popover {
+    position: fixed;
+    top: 102px;
+    inset-inline: 0;
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    transform: none;
+    width: min(92vw, 290px);
+    max-width: calc(100vw - 16px);
+  }
+
+  .action-btn.in-hand-action {
+    padding-top: 1.05rem;
+  }
+
+  .action-btn.in-hand-action .in-hand-pill {
+    top: 3px;
+    inset-inline-end: 4px;
+    font-size: 0.56rem;
+    padding: 0.02rem 0.3rem;
+  }
+
+  .action-spotlight-bar {
+    padding: 0.36rem 0.58rem;
+    font-size: 0.74rem;
+    border-radius: 10px;
+    gap: 0.4rem;
+    flex-shrink: 0;
+  }
+
+  .spotlight-action-pill {
+    font-size: 0.7rem;
+    padding: 0.1rem 0.42rem;
+  }
+
+  .spotlight-meta {
+    font-size: 0.68rem;
+  }
+
+  .seat-status-row {
+    min-height: 16px;
+  }
+
+  .seat-status-chip {
+    font-size: 0.58rem;
+    padding: 0.06rem 0.34rem;
+  }
+
+  .podium-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.38rem;
+  }
+
+  .podium-cards-row .coup-card.mini {
+    width: 62px;
+  }
+
+  .fx-callout-slot {
+    top: 56px;
+    width: min(94vw, 360px);
+  }
+
+  .fx-callout-card {
+    padding: 0.46rem 0.72rem;
+    border-radius: 12px;
+  }
+
+  .fx-callout-title {
+    font-size: 0.8rem;
+  }
+
+  .fx-callout-sub {
+    font-size: 0.68rem;
+  }
+
+  .lobby-timer-row {
+    justify-content: center;
+  }
+}

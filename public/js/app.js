@@ -2,75 +2,23 @@
  * COUP Online - Simplified, Clean Progressive-Disclosure UI
  */
 (function () {
-  // ================= SOUND EFFECTS ENGINE =================
-  class SoundEffects {
-    constructor() {
-      this.enabled = true;
-      this.ctx = null;
-    }
-
-    init() {
-      if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        this.ctx = new AudioCtx();
-      }
-      if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
-      }
-    }
-
-    playTone(freq, type = 'sine', duration = 0.15, gainVal = 0.12, delay = 0) {
-      if (!this.enabled) return;
-      try {
-        this.init();
-        if (!this.ctx) return;
-        const start = this.ctx.currentTime + delay;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, start);
-        gain.gain.setValueAtTime(gainVal, start);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(start);
-        osc.stop(start + duration);
-      } catch (e) {}
-    }
-
-    coin() {
-      this.playTone(987.77, 'sine', 0.12, 0.12, 0);
-      this.playTone(1318.51, 'sine', 0.22, 0.14, 0.08);
-    }
-
-    card() {
-      this.playTone(320, 'triangle', 0.09, 0.12, 0);
-      this.playTone(480, 'triangle', 0.11, 0.1, 0.05);
-    }
-
-    challenge() {
-      this.playTone(523.25, 'sawtooth', 0.15, 0.14, 0);
-      this.playTone(392.0, 'sawtooth', 0.25, 0.15, 0.12);
-    }
-
-    block() {
-      this.playTone(440, 'square', 0.12, 0.1, 0);
-      this.playTone(659.25, 'square', 0.18, 0.1, 0.09);
-    }
-
-    eliminate() {
-      this.playTone(260, 'sawtooth', 0.22, 0.15, 0);
-      this.playTone(185, 'sawtooth', 0.35, 0.16, 0.16);
-    }
-
-    victory() {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
-        this.playTone(f, 'triangle', 0.25, 0.15, idx * 0.11);
-      });
-    }
-  }
-
-  const sfx = new SoundEffects();
+  // ================= SOUND EFFECTS ENGINE (delegated to soundEngine.js) =================
+  const noopSfx = {
+    enabled: true,
+    setEnabled() {},
+    coin() {},
+    card() {},
+    challenge() {},
+    block() {},
+    eliminate() {},
+    victory() {},
+    turnChime() {},
+    emoji() {},
+    uiClick() {},
+    playForEvent() {},
+  };
+  const sfx = window.CoupSoundEngine || noopSfx;
+  const fx = window.CoupFXEngine || null;
 
   // ================= CARD ROLE METADATA (With Deep On-Demand Details) =================
   const ROLE_META = {
@@ -284,6 +232,7 @@
       players_in_room: 'Players',
       btn_add_bot: '+ Bot',
       btn_shuffle_order: 'Shuffle Order',
+      lobby_timer_label: 'Auto Turn Timer',
       btn_leave_room: 'Leave',
       btn_start_game: 'Start Game!',
       btn_log: 'Log',
@@ -398,6 +347,10 @@
   let hostTransportStatus = 'idle';
   let localRoom = null;
   let localBotTimer = null;
+  let localTimeoutInterval = null;
+  let phaseTimerInterval = null;
+  let phaseTimerEndAt = 0;
+  let phaseTimerTotalMs = 0;
 
   let roomState = null;
   let pendingTargetAction = null;
@@ -407,7 +360,11 @@
   let prevAlertSig = '';
 
   // Restore saved sound preference
-  sfx.enabled = localStorage.getItem('coup_sound') !== '0';
+  if (typeof sfx.setEnabled === 'function') {
+    sfx.setEnabled(localStorage.getItem('coup_sound') !== '0');
+  } else {
+    sfx.enabled = localStorage.getItem('coup_sound') !== '0';
+  }
 
   function triggerHaptic(pattern) {
     try {
@@ -737,11 +694,51 @@
     }
   }
 
+  function updatePhaseTimerBar(state) {
+    const track = el('phase-timer-track');
+    const fill = el('phase-timer-fill');
+    if (phaseTimerInterval) {
+      clearInterval(phaseTimerInterval);
+      phaseTimerInterval = null;
+    }
+    if (!track || !fill) return;
+    if (!state || !state.phaseRemainingMs || !state.phaseDurationMs || state.state === 'LOBBY' || state.state === 'GAME_OVER') {
+      track.classList.remove('active');
+      fill.classList.remove('warning');
+      fill.style.transform = 'scaleX(1)';
+      return;
+    }
+    phaseTimerTotalMs = state.phaseDurationMs;
+    phaseTimerEndAt = Date.now() + state.phaseRemainingMs;
+    track.classList.add('active');
+    const tick = () => {
+      const rem = Math.max(0, phaseTimerEndAt - Date.now());
+      const ratio = Math.max(0, Math.min(1, rem / phaseTimerTotalMs));
+      fill.style.transform = `scaleX(${ratio.toFixed(4)})`;
+      fill.classList.toggle('warning', rem <= 5000);
+      if (rem <= 0 && phaseTimerInterval) {
+        clearInterval(phaseTimerInterval);
+        phaseTimerInterval = null;
+      }
+    };
+    tick();
+    phaseTimerInterval = setInterval(tick, 180);
+  }
+
   function destroyServerlessTransports({ sendLeave = false } = {}) {
     if (localBotTimer) {
       clearTimeout(localBotTimer);
       localBotTimer = null;
     }
+    if (localTimeoutInterval) {
+      clearInterval(localTimeoutInterval);
+      localTimeoutInterval = null;
+    }
+    if (phaseTimerInterval) {
+      clearInterval(phaseTimerInterval);
+      phaseTimerInterval = null;
+    }
+    if (fx && typeof fx.reset === 'function') fx.reset();
     if (clientTransport) {
       if (sendLeave) clientTransport.leave();
       clientTransport.destroy();
@@ -753,6 +750,16 @@
     }
     hostTransportStatus = 'idle';
     updateLobbyHostStatus('idle');
+    document.body.classList.remove('phase-my-turn', 'phase-alert', 'phase-block', 'phase-exchange');
+  }
+
+  function ensureLocalTimeoutLoop() {
+    if (localTimeoutInterval) return;
+    localTimeoutInterval = setInterval(() => {
+      if (!localRoom || !localRoom.phaseDeadline) return;
+      const acted = localRoom.handleTimeout();
+      if (acted) broadcastLocalRoomState();
+    }, 500);
   }
 
   function broadcastLocalRoomState() {
@@ -815,6 +822,7 @@
       });
     }
     broadcastLocalRoomState();
+    ensureLocalTimeoutLoop();
   }
 
   function handleRelayClientMessage(playerId, msg, replyFn) {
@@ -859,6 +867,9 @@
       res = localRoom.chooseInfluenceToLose(playerId, payload.cardIndex);
     else if (action === 'complete_exchange')
       res = localRoom.completeExchange(playerId, payload.selectedIndices);
+    else if (action === 'set_settings') res = localRoom.setSettings(playerId, payload);
+    else if (action === 'replace_with_bot')
+      res = localRoom.replaceDisconnectedWithBot(playerId, payload.targetId);
     else if (action === 'send_reaction') {
       const p = localRoom.getPlayer(playerId);
       if (p) {
@@ -878,6 +889,7 @@
     }
     if (res && res.error) return;
     broadcastLocalRoomState();
+    ensureLocalTimeoutLoop();
   }
 
   function joinP2PRoom(roomCode, playerName) {
@@ -961,13 +973,11 @@
       else if (eventName === 'remove_bot') res = localRoom.removeBot(payload.botId);
       else if (eventName === 'reorder_players') res = localRoom.reorderPlayers(payload.orderIds);
       else if (eventName === 'start_game') res = localRoom.startGame();
-      else if (eventName === 'back_to_lobby') {
-        localRoom.state = 'LOBBY';
-        localRoom.pendingAction = null;
-        localRoom.pendingBlock = null;
-        localRoom.pendingLoss = null;
-        localRoom.exchangePool = null;
-      } else if (eventName === 'declare_action')
+      else if (eventName === 'back_to_lobby') res = localRoom.returnToLobby();
+      else if (eventName === 'set_settings') res = localRoom.setSettings(myPlayerId, payload);
+      else if (eventName === 'replace_with_bot')
+        res = localRoom.replaceDisconnectedWithBot(myPlayerId, payload.targetId);
+      else if (eventName === 'declare_action')
         res = localRoom.declareAction(myPlayerId, payload.actionId, payload.targetId);
       else if (eventName === 'pass_reaction') res = localRoom.passReaction(myPlayerId);
       else if (eventName === 'declare_block')
@@ -995,6 +1005,15 @@
         return;
       }
       if (typeof cb === 'function') cb(res);
+      if (res && res.error) {
+        showReactionToast({
+          playerName: 'System',
+          playerColor: '#ef4444',
+          emoji: '⚠️',
+          text: lang === 'ar' ? `تعذر تنفيذ الحركة: ${res.error}` : `Action error: ${res.error}`,
+        });
+        return;
+      }
       broadcastLocalRoomState();
       return;
     }
@@ -1012,7 +1031,17 @@
   // ================= RENDER STATE =================
   function handleIncomingState(state) {
     if (!state) return;
-    if (state.logs && state.logs.length > 0) {
+
+    // Reset FX state when switching rooms
+    if (roomState && roomState.roomCode !== state.roomCode && fx) {
+      fx.reset();
+    }
+
+    // Play structured audio & GPU FX for new events (fallback to legacy log sounds if server lacks recentEvents)
+    const hasStructuredEvents = Array.isArray(state.recentEvents);
+    if (hasStructuredEvents && fx) {
+      fx.processState(state, { myPlayerId, lang, soundEngine: sfx });
+    } else if (state.logs && state.logs.length > 0) {
       const topLog = state.logs[0];
       if (topLog.id !== prevLogTopId) {
         prevLogTopId = topLog.id;
@@ -1025,7 +1054,8 @@
         else sfx.card();
       }
     }
-    // Subtle haptics when it's your turn or you need to react / lose a card
+
+    // Subtle haptics, turn chime & phase-reactive ambient tabletop glow
     const currentP = state.players && state.players[state.turnIndex];
     const isMyTurnNow = state.state === 'TURN_START' && currentP && currentP.id === myPlayerId;
     const mustLoseNow =
@@ -1041,6 +1071,11 @@
       (state.eligibleBlockReactors || []).includes(myPlayerId) &&
       !(state.passedPlayerIds || []).includes(myPlayerId);
 
+    document.body.classList.toggle('phase-my-turn', Boolean(isMyTurnNow));
+    document.body.classList.toggle('phase-alert', Boolean(mustLoseNow || canReactAction));
+    document.body.classList.toggle('phase-block', Boolean(state.state === 'AWAITING_BLOCK_REACTION'));
+    document.body.classList.toggle('phase-exchange', Boolean(state.state === 'AWAITING_EXCHANGE'));
+
     let alertSig = '';
     if (mustLoseNow) alertSig = `loss:${state.turnNumber}:${state.pendingLoss.playerId}`;
     else if (canReactAction) alertSig = `reactA:${state.turnNumber}:${state.pendingAction && state.pendingAction.type}`;
@@ -1049,10 +1084,14 @@
 
     if (alertSig && alertSig !== prevAlertSig) {
       if (mustLoseNow || canReactAction || canReactBlock) triggerHaptic([22, 40, 22]);
-      else if (isMyTurnNow) triggerHaptic(18);
+      else if (isMyTurnNow) {
+        triggerHaptic(18);
+        if (typeof sfx.turnChime === 'function') sfx.turnChime();
+      }
     }
     prevAlertSig = alertSig;
 
+    updatePhaseTimerBar(state);
     roomState = state;
     renderRoomState(state);
   }
@@ -1073,6 +1112,14 @@
     const isHost = state.hostId === myPlayerId;
     el('lobby-host-controls').style.display = isHost ? 'flex' : 'none';
     updateLobbyHostStatus();
+    const timerSec = (state.settings && state.settings.turnTimerSec) || 0;
+    document.querySelectorAll('#lobby-timer-selector .timer-chip').forEach((chip) => {
+      const val = Number(chip.getAttribute('data-timer-sec'));
+      chip.classList.toggle('active', val === timerSec);
+      chip.disabled = !isHost;
+      if (val === 0) chip.textContent = lang === 'ar' ? 'بدون' : 'Off';
+      else chip.textContent = lang === 'ar' ? `${val}ث` : `${val}s`;
+    });
     const startBtn = el('btn-start-game');
     startBtn.disabled = !isHost || state.players.length < 2;
     startBtn.innerHTML = isHost
@@ -1159,8 +1206,9 @@
         : latestLog.en
       : '';
 
-    // 2. Clean Players Row (Opponents + You in a clean ChickenKoup-style horizontal row)
+    // 2. Clean Players Row (Opponents + You) with Live Seat Status Chips
     const seatsGrid = el('players-seats-grid');
+    const isHostViewer = state.hostId === myPlayerId;
     seatsGrid.innerHTML = state.players
       .map((p, idx) => {
         const isTurn = idx === state.turnIndex && state.state !== 'GAME_OVER';
@@ -1173,7 +1221,44 @@
           p.id !== myPlayerId &&
           (pendingTargetAction !== 'steal' || p.coins > 0);
 
-        // For opponents (or revealed cards), show mini cards. For "You", show hidden back in the top row so your secret cards are only in your bottom private hand!
+        let chipClass = '';
+        let chipText = '';
+        if (!p.alive) {
+          chipClass = 'eliminated';
+          chipText = lang === 'ar' ? '💀 خرج' : '💀 Out';
+        } else if (!p.isBot && !p.connected) {
+          chipClass = 'offline';
+          chipText = lang === 'ar' ? '🔌 منقطع' : '🔌 Offline';
+        } else if (state.state === 'AWAITING_LOSE_INFLUENCE' && state.pendingLoss && state.pendingLoss.playerId === p.id) {
+          chipClass = 'targeted';
+          chipText = lang === 'ar' ? '💔 يخسر بطاقة' : '💔 Losing card';
+        } else if (state.state === 'AWAITING_BLOCK_REACTION' && state.pendingBlock && state.pendingBlock.blockerId === p.id) {
+          chipClass = 'blocking';
+          chipText = lang === 'ar' ? '🛡️ يصد' : '🛡️ Blocking';
+        } else if (state.state === 'AWAITING_ACTION_REACTION' && state.pendingAction && state.pendingAction.targetId === p.id) {
+          chipClass = 'targeted';
+          chipText = lang === 'ar' ? '🎯 مستهدف' : '🎯 Targeted';
+        } else if (
+          (state.state === 'AWAITING_ACTION_REACTION' || state.state === 'AWAITING_BLOCK_REACTION') &&
+          state.passedPlayerIds &&
+          state.passedPlayerIds.includes(p.id)
+        ) {
+          chipClass = 'passed';
+          chipText = lang === 'ar' ? '✅ مرّر' : '✅ Passed';
+        } else if (
+          (state.state === 'AWAITING_ACTION_REACTION' && (state.eligibleActionReactors || []).includes(p.id)) ||
+          (state.state === 'AWAITING_BLOCK_REACTION' && (state.eligibleBlockReactors || []).includes(p.id))
+        ) {
+          chipClass = 'waiting';
+          chipText = lang === 'ar' ? '⏳ يقرر' : '⏳ Deciding';
+        } else if (isTurn && state.state !== 'GAME_OVER') {
+          chipClass = 'acting';
+          chipText = lang === 'ar' ? '⚡ دوره' : '⚡ Turn';
+        }
+
+        const showBotTakeover =
+          isHostViewer && !p.isBot && !p.connected && p.alive && state.state !== 'GAME_OVER';
+
         const miniCardsHTML = p.influences
           .map((inf) =>
             buildCardHTML(inf.revealed || state.state === 'GAME_OVER' ? inf.role : 'hidden', {
@@ -1185,6 +1270,7 @@
 
         return `
           <div class="player-seat-card ${isMe ? 'is-me-seat' : ''} ${isTurn ? 'active-turn' : ''} ${!p.alive ? 'eliminated' : ''} ${canTarget ? 'targetable' : ''}"
+               data-seat-player-id="${p.id}"
                data-target-player-id="${canTarget ? p.id : ''}"
                style="border-top: 4px solid ${p.color};">
             <div class="seat-header">
@@ -1198,6 +1284,19 @@
 
             <div class="seat-mini-cards">${miniCardsHTML}</div>
 
+            <div class="seat-status-row">
+              ${chipText ? `<span class="seat-status-chip ${chipClass}">${chipText}</span>` : '<span></span>'}
+              ${
+                showBotTakeover
+                  ? `<button type="button" class="seat-bot-takeover-btn" data-replace-bot-id="${p.id}" title="${
+                      lang === 'ar' ? 'استبدال ببوت' : 'Replace with bot'
+                    }">🤖+</button>`
+                  : p.wins
+                  ? `<span class="seat-wins-mini">🏆${p.wins}</span>`
+                  : ''
+              }
+            </div>
+
             ${
               canTarget
                 ? `<div style="text-align: center; padding: 0.25rem; border-radius: 7px; background: rgba(239,68,68,0.25); color: #fca5a5; font-weight: 800; font-size: 0.76rem;">
@@ -1209,6 +1308,17 @@
         `;
       })
       .join('');
+
+    seatsGrid.querySelectorAll('[data-replace-bot-id]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sendGameCommand('replace_with_bot', { targetId: btn.getAttribute('data-replace-bot-id') });
+      });
+    });
+
+    // 2.5 Render Live Action Spotlight Bar & Court Card Tracker Popover
+    renderActionSpotlight(state);
+    renderCardTracker(state);
 
     seatsGrid.querySelectorAll('[data-target-player-id]').forEach((cardEl) => {
       const targetId = cardEl.getAttribute('data-target-player-id');
@@ -1298,19 +1408,181 @@
       .join('');
   }
 
+  function renderActionSpotlight(state) {
+    const bar = el('live-action-spotlight');
+    if (!bar) return;
+
+    const getName = (id) => {
+      const p = state.players.find((pl) => pl.id === id);
+      return p ? escapeHtml(p.name) : '';
+    };
+
+    if (state.state === 'AWAITING_ACTION_REACTION' && state.pendingAction) {
+      const act = state.pendingAction;
+      const meta = ACTION_META[act.type] || { icon: '⚡', ar: act.type, en: act.type };
+      const eligible = state.eligibleActionReactors || [];
+      const tone = act.type === 'assassinate' || act.type === 'coup' ? 'danger' : act.type === 'steal' ? 'cyan' : 'gold';
+      bar.className = `action-spotlight-bar visible tone-${tone}`;
+      bar.innerHTML = `
+        <div class="spotlight-flow">
+          <span class="spotlight-actor">${getName(act.actorId)}</span>
+          <span class="spotlight-arrow">${lang === 'ar' ? '←' : '→'}</span>
+          <span class="spotlight-action-pill tone-${tone}">${meta.icon} ${lang === 'ar' ? meta.ar : meta.en}</span>
+          ${
+            act.targetId
+              ? `<span class="spotlight-arrow">${lang === 'ar' ? 'ضد' : 'on'}</span><span class="spotlight-actor">${getName(act.targetId)}</span>`
+              : ''
+          }
+        </div>
+        <span class="spotlight-meta">${(state.passedPlayerIds || []).length}/${eligible.length} ${lang === 'ar' ? 'مرّر' : 'pass'}</span>
+      `;
+      return;
+    }
+
+    if (state.state === 'AWAITING_BLOCK_REACTION' && state.pendingBlock && state.pendingAction) {
+      const blk = state.pendingBlock;
+      const rMeta = ROLE_META[blk.claimedRole] || ROLE_META.contessa;
+      const eligible = state.eligibleBlockReactors || [];
+      bar.className = 'action-spotlight-bar visible tone-violet';
+      bar.innerHTML = `
+        <div class="spotlight-flow">
+          <span class="spotlight-actor">${getName(blk.blockerId)}</span>
+          <span class="spotlight-action-pill tone-violet">🛡️ ${lang === 'ar' ? rMeta.ar : rMeta.en}</span>
+          <span class="spotlight-arrow">${lang === 'ar' ? 'يصد' : 'blocks'}</span>
+          <span class="spotlight-actor">${getName(state.pendingAction.actorId)}</span>
+        </div>
+        <span class="spotlight-meta">${(state.passedPlayerIds || []).length}/${eligible.length} ${lang === 'ar' ? 'مرّر' : 'pass'}</span>
+      `;
+      return;
+    }
+
+    if (state.state === 'AWAITING_LOSE_INFLUENCE' && state.pendingLoss) {
+      bar.className = 'action-spotlight-bar visible tone-danger';
+      bar.innerHTML = `
+        <div class="spotlight-flow">
+          <span class="spotlight-action-pill tone-danger">💔 ${lang === 'ar' ? 'خسارة بطاقة' : 'Lose Influence'}</span>
+          <span class="spotlight-actor">${getName(state.pendingLoss.playerId)}</span>
+        </div>
+        <span class="spotlight-meta">${lang === 'ar' ? 'يختار...' : 'Choosing...'}</span>
+      `;
+      return;
+    }
+
+    if (state.state === 'AWAITING_EXCHANGE') {
+      const actor = state.players[state.turnIndex];
+      bar.className = 'action-spotlight-bar visible tone-mint';
+      bar.innerHTML = `
+        <div class="spotlight-flow">
+          <span class="spotlight-action-pill">🔄 ${lang === 'ar' ? 'تبديل السفير' : 'Exchange'}</span>
+          <span class="spotlight-actor">${actor ? escapeHtml(actor.name) : ''}</span>
+        </div>
+        <span class="spotlight-meta">${lang === 'ar' ? 'مع الكومة' : 'Deck'}</span>
+      `;
+      return;
+    }
+
+    const latestLog = state.logs && state.logs[0];
+    if (latestLog && state.state === 'TURN_START') {
+      bar.className = 'action-spotlight-bar visible tone-muted';
+      bar.innerHTML = `
+        <div class="spotlight-flow" style="font-weight: 700; color: #cbd5e1;">
+          <span>${escapeHtml(lang === 'ar' ? latestLog.ar : latestLog.en)}</span>
+        </div>
+        <span class="spotlight-meta">#${state.turnNumber || 1}</span>
+      `;
+      return;
+    }
+
+    bar.className = 'action-spotlight-bar';
+    bar.innerHTML = '';
+  }
+
+  function renderCardTracker(state) {
+    const pop = el('card-tracker-popover');
+    if (!pop) return;
+    const revealed = state.revealedCounts || {};
+    const roles = ['duke', 'assassin', 'captain', 'ambassador', 'contessa'];
+    const rowsHtml = roles
+      .map((role) => {
+        const meta = ROLE_META[role];
+        const dead = Math.min(3, revealed[role] || 0);
+        const alive = 3 - dead;
+        const pips = Array.from({ length: 3 }, (_, idx) =>
+          `<span class="tracker-pip ${idx < alive ? 'alive' : 'dead'}" style="--pip-color:${meta.color};"></span>`
+        ).join('');
+        return `
+          <div class="tracker-role-row">
+            <span class="tracker-role-name">${meta.icon} ${lang === 'ar' ? meta.ar : meta.en}</span>
+            <span class="tracker-pips">${pips}</span>
+            <span class="tracker-count">${alive}/3</span>
+          </div>
+        `;
+      })
+      .join('');
+    pop.innerHTML = `
+      <div class="tracker-header">
+        <span>🃏 ${lang === 'ar' ? 'متعقب البطاقات' : 'Card Tracker'}</span>
+        <span>${lang === 'ar' ? `الكومة: ${state.deckCount}` : `Deck: ${state.deckCount}`}</span>
+      </div>
+      ${rowsHtml}
+      <div class="tracker-note">${
+        lang === 'ar' ? 'النقاط الملوّنة لا تزال سرية أو في الكومة' : 'Lit pips remain hidden or in deck'
+      }</div>
+    `;
+  }
+
   function renderDynamicPrompt(state, me) {
     const container = el('dynamic-prompt-container');
 
     if (state.state === 'GAME_OVER' && state.winner) {
       const isHost = state.hostId === myPlayerId;
+      const winnerObj = state.players.find((p) => p.id === state.winner.id);
+      const winnerCards = winnerObj
+        ? winnerObj.influences
+            .map((inf) => buildCardHTML(inf.role, { size: 'mini', revealed: inf.revealed }))
+            .join('')
+        : '';
+      const stats = state.stats || {};
+      const sortedBoard = [...state.players].sort((a, b) => (b.wins || 0) - (a.wins || 0));
       container.innerHTML = `
-        <div class="reaction-panel" style="border-color: #fbbf24;">
-          <div style="font-size: 1.25rem; font-weight: 900; color: #fbbf24;">
-            🏆 ${
+        <div class="reaction-panel victory-podium">
+          <div class="podium-crown">👑</div>
+          <div class="podium-title">
+            ${
               lang === 'ar'
                 ? `فاز ${escapeHtml(state.winner.name)} بالجولة!`
                 : `${escapeHtml(state.winner.name)} Won!`
             }
+          </div>
+          ${winnerCards ? `<div class="podium-cards-row">${winnerCards}</div>` : ''}
+          <div class="podium-stats-grid">
+            <div class="podium-stat-box">
+              <div class="podium-stat-val">${stats.bluffsCaught || 0}</div>
+              <div class="podium-stat-lbl">${lang === 'ar' ? 'كشف كذب' : 'Bluffs'}</div>
+            </div>
+            <div class="podium-stat-box">
+              <div class="podium-stat-val">${stats.blocksSucceeded || 0}</div>
+              <div class="podium-stat-lbl">${lang === 'ar' ? 'صد ناجح' : 'Blocks'}</div>
+            </div>
+            <div class="podium-stat-box">
+              <div class="podium-stat-val">${(stats.assassinations || 0) + (stats.coups || 0)}</div>
+              <div class="podium-stat-lbl">${lang === 'ar' ? 'انقلاب/اغتيال' : 'Strikes'}</div>
+            </div>
+            <div class="podium-stat-box">
+              <div class="podium-stat-val">${state.turnNumber || 1}</div>
+              <div class="podium-stat-lbl">${lang === 'ar' ? 'عدد الأدوار' : 'Turns'}</div>
+            </div>
+          </div>
+          <div class="podium-leaderboard">
+            ${sortedBoard
+              .map(
+                (p, i) => `
+              <div class="podium-leader-row">
+                <span>${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '•'} ${escapeHtml(p.name)}</span>
+                <span style="color:#fde68a;">🏆 ${p.wins || 0}</span>
+              </div>`
+              )
+              .join('')}
           </div>
           <div class="reaction-buttons-row">
             ${
@@ -1981,7 +2253,8 @@
       </div>
     `;
     container.appendChild(item);
-    sfx.card();
+    if (typeof sfx.emoji === 'function') sfx.emoji();
+    else sfx.card();
     setTimeout(() => item.remove(), 3500);
   }
 
@@ -2036,10 +2309,49 @@
       el('emoji-popover').classList.toggle('open');
     });
 
+    // Card Tracker Popover Toggle
+    const trackerBtn = el('btn-card-tracker');
+    if (trackerBtn) {
+      trackerBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pop = el('card-tracker-popover');
+        if (pop) pop.classList.toggle('open');
+      });
+    }
+
     document.addEventListener('click', () => {
       el('settings-menu').classList.remove('open');
       const ep = el('emoji-popover');
       if (ep) ep.classList.remove('open');
+      const tp = el('card-tracker-popover');
+      if (tp) tp.classList.remove('open');
+    });
+
+    const trackerPop = el('card-tracker-popover');
+    if (trackerPop) trackerPop.addEventListener('click', (e) => e.stopPropagation());
+
+    // Keyboard shortcuts: Esc closes overlays/target mode, Space passes reaction
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
+        el('settings-menu').classList.remove('open');
+        const ep = el('emoji-popover');
+        if (ep) ep.classList.remove('open');
+        const tp = el('card-tracker-popover');
+        if (tp) tp.classList.remove('open');
+        if (pendingTargetAction) {
+          pendingTargetAction = null;
+          if (roomState) renderGameBoard(roomState);
+        }
+      } else if (e.key === ' ' && roomState) {
+        const passBtn = el('btn-pass-reaction') || el('btn-accept-block');
+        if (passBtn && !passBtn.disabled) {
+          e.preventDefault();
+          passBtn.click();
+        }
+      }
     });
 
     el('settings-menu').addEventListener('click', (e) => e.stopPropagation());
@@ -2098,10 +2410,12 @@
 
     // Sound Toggle (persisted)
     el('btn-toggle-sound').addEventListener('click', () => {
-      sfx.enabled = !sfx.enabled;
-      localStorage.setItem('coup_sound', sfx.enabled ? '1' : '0');
+      const next = !sfx.enabled;
+      if (typeof sfx.setEnabled === 'function') sfx.setEnabled(next);
+      else sfx.enabled = next;
+      localStorage.setItem('coup_sound', next ? '1' : '0');
       updateSoundLabel();
-      if (sfx.enabled) sfx.coin();
+      if (next) sfx.coin();
     });
 
     // Modals
@@ -2268,6 +2582,15 @@
     });
 
     el('btn-add-bot').addEventListener('click', () => sendGameCommand('add_bot'));
+
+    // Lobby Timer Selector
+    document.querySelectorAll('#lobby-timer-selector .timer-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        if (chip.disabled) return;
+        const sec = Number(chip.getAttribute('data-timer-sec'));
+        sendGameCommand('set_settings', { turnTimerSec: sec });
+      });
+    });
 
     el('btn-shuffle-order').addEventListener('click', () => {
       if (!roomState) return;

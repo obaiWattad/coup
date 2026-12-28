@@ -130,10 +130,204 @@
       this.winner = null;
       this.turnNumber = 1;
       this.lastHighlight = null;
+      this.eventSeq = 0;
+      this.recentEvents = [];
+      this.settings = { turnTimerSec: 0 };
+      this.phaseDeadline = null;
+      this.stats = this.createEmptyStats();
 
       if (hostId && hostName) {
         this.addPlayer(hostId, hostName, false);
       }
+    }
+
+    createEmptyStats() {
+      return {
+        bluffsCaught: 0,
+        truthProven: 0,
+        blocksSucceeded: 0,
+        assassinations: 0,
+        coups: 0,
+        steals: 0,
+      };
+    }
+
+    emitEvent(ev) {
+      this.recentEvents.push({
+        seq: ++this.eventSeq,
+        timestamp: Date.now(),
+        ...ev,
+      });
+      if (this.recentEvents.length > 24) {
+        this.recentEvents.shift();
+      }
+    }
+
+    refreshPhaseDeadline() {
+      const sec = this.settings && this.settings.turnTimerSec ? this.settings.turnTimerSec : 0;
+      const activeStates = new Set([
+        'TURN_START',
+        'AWAITING_ACTION_REACTION',
+        'AWAITING_BLOCK_REACTION',
+        'AWAITING_LOSE_INFLUENCE',
+        'AWAITING_EXCHANGE',
+      ]);
+      if (sec > 0 && activeStates.has(this.state)) {
+        this.phaseDeadline = Date.now() + sec * 1000;
+      } else {
+        this.phaseDeadline = null;
+      }
+    }
+
+    setSettings(requesterId, newSettings = {}) {
+      if (requesterId !== this.hostId) return { error: 'NOT_HOST' };
+      if (this.state !== 'LOBBY') return { error: 'GAME_ALREADY_STARTED' };
+      if (newSettings.turnTimerSec !== undefined) {
+        const val = Number(newSettings.turnTimerSec);
+        if (![0, 20, 35].includes(val)) return { error: 'INVALID_TIMER' };
+        this.settings.turnTimerSec = val;
+      }
+      return { ok: true, settings: { ...this.settings } };
+    }
+
+    returnToLobby() {
+      this.state = 'LOBBY';
+      this.pendingAction = null;
+      this.pendingBlock = null;
+      this.pendingLoss = null;
+      this.exchangePool = null;
+      this.passedPlayerIds = [];
+      this.winner = null;
+      this.phaseDeadline = null;
+      return { ok: true };
+    }
+
+    replaceDisconnectedWithBot(requesterId, targetId) {
+      if (requesterId !== this.hostId) return { error: 'NOT_HOST' };
+      if (this.state === 'LOBBY') return { error: 'NOT_IN_GAME' };
+      const target = this.getPlayer(targetId);
+      if (!target) return { error: 'INVALID_PLAYER' };
+      if (target.isBot) return { error: 'ALREADY_BOT' };
+      if (target.connected) return { error: 'PLAYER_STILL_CONNECTED' };
+      if (!target.alive) return { error: 'PLAYER_ELIMINATED' };
+
+      target.isBot = true;
+      target.connected = true;
+      if (!target.name.includes('🤖')) {
+        target.name = (target.name + ' 🤖').slice(0, 18);
+      }
+      this.addLog({
+        type: 'system',
+        en: `🤖 ${target.name} is now controlled by AI (player disconnected).`,
+        ar: `🤖 تولى الذكاء الاصطناعي اللعب مكان ${target.name} (انقطع اتصاله).`,
+      });
+      this.emitEvent({ kind: 'bot_takeover', playerId: target.id });
+      return { ok: true };
+    }
+
+    getRevealedRoleCount(role) {
+      let count = 0;
+      for (const p of this.players) {
+        for (const inf of p.influences) {
+          if (inf.revealed && inf.role === role) count++;
+        }
+      }
+      return count;
+    }
+
+    getRevealedCountsMap() {
+      const counts = {};
+      for (const role of ROLES) {
+        counts[role] = this.getRevealedRoleCount(role);
+      }
+      return counts;
+    }
+
+    handleTimeout() {
+      if (!this.phaseDeadline || Date.now() < this.phaseDeadline) return null;
+      if (this.state === 'LOBBY' || this.state === 'GAME_OVER') {
+        this.phaseDeadline = null;
+        return null;
+      }
+
+      if (this.state === 'TURN_START') {
+        const current = this.getCurrentPlayer();
+        if (!current || !current.alive) return null;
+        this.addLog({
+          type: 'system',
+          en: `⏱️ Time's up! ${current.name} acted automatically.`,
+          ar: `⏱️ انتهى الوقت! تم تنفيذ حركة تلقائية لـ ${current.name}.`,
+        });
+        this.emitEvent({ kind: 'timeout_auto', playerId: current.id, phase: 'TURN_START' });
+        if (current.coins >= 10) {
+          const target = this.getAlivePlayers().find((p) => p.id !== current.id);
+          if (target) return this.declareAction(current.id, 'coup', target.id);
+        }
+        return this.declareAction(current.id, 'income');
+      }
+
+      if (this.state === 'AWAITING_ACTION_REACTION') {
+        const eligible = this.getEligibleReactorsForAction();
+        this.addLog({
+          type: 'system',
+          en: `⏱️ Reaction timer ended — remaining players passed automatically.`,
+          ar: `⏱️ انتهى وقت الرد — تم التمرير تلقائياً للاعبين المتبقين.`,
+        });
+        this.emitEvent({ kind: 'timeout_auto', phase: 'AWAITING_ACTION_REACTION' });
+        for (const id of eligible) {
+          if (this.state !== 'AWAITING_ACTION_REACTION') break;
+          if (!this.passedPlayerIds.includes(id)) {
+            this.passReaction(id);
+          }
+        }
+        return { ok: true };
+      }
+
+      if (this.state === 'AWAITING_BLOCK_REACTION') {
+        const eligible = this.getEligibleReactorsForBlock();
+        this.addLog({
+          type: 'system',
+          en: `⏱️ Block reaction timer ended — block accepted automatically.`,
+          ar: `⏱️ انتهى وقت الرد على الصد — تم قبول الصد تلقائياً.`,
+        });
+        this.emitEvent({ kind: 'timeout_auto', phase: 'AWAITING_BLOCK_REACTION' });
+        for (const id of eligible) {
+          if (this.state !== 'AWAITING_BLOCK_REACTION') break;
+          if (!this.passedPlayerIds.includes(id)) {
+            this.passReaction(id);
+          }
+        }
+        return { ok: true };
+      }
+
+      if (this.state === 'AWAITING_LOSE_INFLUENCE' && this.pendingLoss) {
+        const victim = this.getPlayer(this.pendingLoss.playerId);
+        if (!victim) return null;
+        const validIdx = victim.influences.findIndex((inf) => !inf.revealed);
+        if (validIdx === -1) return null;
+        this.addLog({
+          type: 'system',
+          en: `⏱️ Time's up! ${victim.name} lost a card automatically.`,
+          ar: `⏱️ انتهى الوقت! خسر ${victim.name} بطاقة تلقائياً.`,
+        });
+        this.emitEvent({ kind: 'timeout_auto', playerId: victim.id, phase: 'AWAITING_LOSE_INFLUENCE' });
+        return this.chooseInfluenceToLose(victim.id, validIdx);
+      }
+
+      if (this.state === 'AWAITING_EXCHANGE' && this.exchangePool) {
+        const pid = this.exchangePool.playerId;
+        const actor = this.getPlayer(pid);
+        const keep = Array.from({ length: this.exchangePool.keepCount }, (_, i) => i);
+        this.addLog({
+          type: 'system',
+          en: `⏱️ Time's up! ${actor ? actor.name : ''} kept default cards.`,
+          ar: `⏱️ انتهى الوقت! تم إبقاء البطاقات الحالية تلقائياً.`,
+        });
+        this.emitEvent({ kind: 'timeout_auto', playerId: pid, phase: 'AWAITING_EXCHANGE' });
+        return this.completeExchange(pid, keep);
+      }
+
+      return null;
     }
 
     addLog(entry) {
@@ -253,7 +447,14 @@
       this.passedPlayerIds = [];
       this.winner = null;
       this.turnNumber = 1;
+      this.stats = this.createEmptyStats();
+      this.recentEvents = [];
+      this.refreshPhaseDeadline();
       const firstPlayer = this.getCurrentPlayer();
+      this.emitEvent({
+        kind: 'match_start',
+        firstPlayerId: firstPlayer ? firstPlayer.id : null,
+      });
       this.addLog({
         type: 'match',
         en: `Game started! Each player received 2 coins and 2 secret influences. ${firstPlayer.name} goes first.`,
@@ -282,6 +483,7 @@
       const remaining = this.getUnrevealedCount(player);
       if (remaining === 0 && player.alive) {
         player.alive = false;
+        this.emitEvent({ kind: 'player_eliminated', playerId: player.id });
         this.addLog({
           type: 'elimination',
           en: `💀 ${player.name} lost all influences and is exiled from the Court!`,
@@ -293,6 +495,8 @@
         this.winner = alive[0];
         this.winner.wins = (this.winner.wins || 0) + 1;
         this.state = 'GAME_OVER';
+        this.phaseDeadline = null;
+        this.emitEvent({ kind: 'victory', winnerId: this.winner.id });
         this.addLog({
           type: 'victory',
           en: `👑 ${this.winner.name} is the last player standing and wins the Coup!`,
@@ -316,6 +520,8 @@
           this.winner = alive[0];
           this.winner.wins = (this.winner.wins || 0) + 1;
           this.state = 'GAME_OVER';
+          this.phaseDeadline = null;
+          this.emitEvent({ kind: 'victory', winnerId: this.winner.id });
         }
         return;
       }
@@ -328,6 +534,7 @@
 
       this.turnNumber++;
       this.state = 'TURN_START';
+      this.refreshPhaseDeadline();
     }
 
     declareAction(playerId, actionId, targetId = null) {
@@ -358,6 +565,12 @@
 
       if (spec.cost > 0) {
         actor.coins -= spec.cost;
+        this.emitEvent({
+          kind: 'coin_spend',
+          actorId: actor.id,
+          amount: spec.cost,
+          actionId,
+        });
       }
 
       this.pendingAction = {
@@ -371,8 +584,16 @@
       };
       this.passedPlayerIds = [];
 
-      // Log declaration
+      // Log declaration & emit structured event
       this.logActionDeclaration(actor, actionId, target);
+      this.emitEvent({
+        kind: 'action_declared',
+        actionId,
+        actorId: actor.id,
+        targetId: target ? target.id : null,
+        claimedRole: spec.claimedRole,
+        costPaid: spec.cost,
+      });
 
       // Immediate resolution if neither challengeable nor blockable
       if (!spec.challengeable && spec.blockableBy.length === 0) {
@@ -380,6 +601,7 @@
       }
 
       this.state = 'AWAITING_ACTION_REACTION';
+      this.refreshPhaseDeadline();
       return { ok: true };
     }
 
@@ -478,6 +700,14 @@
           const blocker = this.getPlayer(this.pendingBlock.blockerId);
           const actor = this.getPlayer(this.pendingAction.actorId);
           const isAssassinate = this.pendingAction && this.pendingAction.type === 'assassinate';
+          this.stats.blocksSucceeded++;
+          this.emitEvent({
+            kind: 'block_succeeded',
+            actorId: blocker.id,
+            targetId: actor.id,
+            claimedRole: this.pendingBlock.claimedRole,
+            actionId: this.pendingAction.type,
+          });
           this.addLog({
             type: 'block_success',
             en: isAssassinate
@@ -521,8 +751,16 @@
       };
       this.passedPlayerIds = [];
       this.state = 'AWAITING_BLOCK_REACTION';
+      this.refreshPhaseDeadline();
 
       const actor = this.getPlayer(this.pendingAction.actorId);
+      this.emitEvent({
+        kind: 'block_declared',
+        actorId: blocker.id,
+        targetId: actor.id,
+        claimedRole,
+        actionId: this.pendingAction.type,
+      });
       this.addLog({
         type: 'block',
         en: `🛡️ ${blocker.name} claims ${claimedRole.toUpperCase()} to block ${actor.name}!`,
@@ -573,6 +811,14 @@
         this.deck.push(oldRole);
         this.deck = shuffle(this.deck);
         claimedPlayer.influences[cardIndex].role = this.deck.pop();
+        this.stats.truthProven++;
+        this.emitEvent({
+          kind: 'challenge_truth',
+          challengerId: challenger.id,
+          claimedId: claimedPlayer.id,
+          claimedRole,
+          context,
+        });
 
         this.addLog({
           type: 'challenge_fail',
@@ -602,10 +848,26 @@
           context === 'ACTION' && this.pendingAction && this.pendingAction.type === 'assassinate';
         const isBluffedContessa =
           context === 'BLOCK' && this.pendingAction && this.pendingAction.type === 'assassinate';
+        const refundedCoins = isBluffedAssassinate ? this.pendingAction.costPaid : 0;
+        this.stats.bluffsCaught++;
+        this.emitEvent({
+          kind: 'challenge_bluff',
+          challengerId: challenger.id,
+          claimedId: claimedPlayer.id,
+          claimedRole,
+          context,
+          refundedCoins,
+        });
 
         if (isBluffedAssassinate) {
           // Refund the 3 coins per official Coup rules
           claimedPlayer.coins += this.pendingAction.costPaid;
+          this.emitEvent({
+            kind: 'coin_refund',
+            actorId: claimedPlayer.id,
+            amount: this.pendingAction.costPaid,
+            actionId: 'assassinate',
+          });
           this.addLog({
             type: 'challenge_win',
             en: `🚨 BLUFF CAUGHT! ${challenger.name} caught ${claimedPlayer.name} bluffing ASSASSIN! Assassination cancelled, 3 coins refunded (official rule), and ${claimedPlayer.name} must lose an influence!`,
@@ -661,6 +923,13 @@
           this.pendingAction.lostCardPlayerIds.push(player.id);
         }
         const lostRole = player.influences[idx].role;
+        this.emitEvent({
+          kind: 'card_lost',
+          playerId: player.id,
+          role: lostRole,
+          reasonAr: reason.ar,
+          reasonEn: reason.en,
+        });
         this.addLog({
           type: 'loss',
           en: `💔 ${player.name} revealed and lost ${lostRole.toUpperCase()} (${reason.en}).`,
@@ -678,6 +947,7 @@
         reason,
       };
       this.state = 'AWAITING_LOSE_INFLUENCE';
+      this.refreshPhaseDeadline();
       return { ok: true };
     }
 
@@ -705,6 +975,13 @@
       const nextStep = this.pendingLoss.nextStep;
       this.pendingLoss = null;
 
+      this.emitEvent({
+        kind: 'card_lost',
+        playerId: player.id,
+        role: card.role,
+        reasonAr: reason.ar,
+        reasonEn: reason.en,
+      });
       this.addLog({
         type: 'loss',
         en: `💔 ${player.name} revealed and lost ${card.role.toUpperCase()} (${reason.en}).`,
@@ -734,6 +1011,7 @@
           this.pendingBlock = null;
           this.passedPlayerIds = [];
           this.state = 'AWAITING_ACTION_REACTION';
+          this.refreshPhaseDeadline();
           const defenderName = target ? target.name : '';
           this.addLog({
             type: 'system',
@@ -768,11 +1046,13 @@
       switch (type) {
         case 'income':
           actor.coins += 1;
+          this.emitEvent({ kind: 'coin_gain', actorId: actor.id, amount: 1, actionId: 'income' });
           this.advanceTurn();
           return { ok: true };
 
         case 'foreign_aid':
           actor.coins += 2;
+          this.emitEvent({ kind: 'coin_gain', actorId: actor.id, amount: 2, actionId: 'foreign_aid' });
           this.addLog({
             type: 'effect',
             en: `✨ ${actor.name} collected +2 coins from Foreign Aid.`,
@@ -783,6 +1063,7 @@
 
         case 'tax':
           actor.coins += 3;
+          this.emitEvent({ kind: 'coin_gain', actorId: actor.id, amount: 3, actionId: 'tax' });
           this.addLog({
             type: 'effect',
             en: `👑 ${actor.name} collected +3 coins in Tax.`,
@@ -799,6 +1080,14 @@
           const stolen = Math.min(2, target.coins);
           target.coins -= stolen;
           actor.coins += stolen;
+          this.stats.steals++;
+          this.emitEvent({
+            kind: 'coin_steal',
+            actorId: actor.id,
+            targetId: target.id,
+            amount: stolen,
+            actionId: 'steal',
+          });
           this.addLog({
             type: 'effect',
             en: `⚓ ${actor.name} stole ${stolen} coin(s) from ${target.name}!`,
@@ -813,6 +1102,7 @@
             this.advanceTurn();
             return { ok: true };
           }
+          this.stats.coups++;
           return this.promptLoseInfluence(target.id, 'END_TURN', {
             en: `Coup by ${actor.name}`,
             ar: `انقلاب من ${actor.name}`,
@@ -824,6 +1114,7 @@
             this.advanceTurn();
             return { ok: true };
           }
+          this.stats.assassinations++;
           const alreadyLostOne =
             Array.isArray(this.pendingAction.lostCardPlayerIds) &&
             this.pendingAction.lostCardPlayerIds.includes(target.id);
@@ -849,6 +1140,7 @@
             keepCount: currentUnrevealed.length,
           };
           this.state = 'AWAITING_EXCHANGE';
+          this.refreshPhaseDeadline();
           return { ok: true };
         }
 
@@ -901,6 +1193,7 @@
       this.deck = shuffle(this.deck);
       this.exchangePool = null;
 
+      this.emitEvent({ kind: 'exchange_complete', actorId: actor.id });
       this.addLog({
         type: 'effect',
         en: `🔄 ${actor.name} completed the Ambassador Exchange with the Court Deck.`,
@@ -918,13 +1211,27 @@
     StepBot() {
       if (this.state === 'LOBBY' || this.state === 'GAME_OVER') return null;
 
-      // 1. If a bot must choose an influence to lose
+      // 1. If a bot must choose an influence to lose (drop lowest-priority card)
       if (this.state === 'AWAITING_LOSE_INFLUENCE' && this.pendingLoss) {
         const bot = this.getPlayer(this.pendingLoss.playerId);
         if (bot && bot.isBot) {
-          const validIdx = bot.influences.findIndex((inf) => !inf.revealed);
-          if (validIdx !== -1) {
-            this.chooseInfluenceToLose(bot.id, validIdx);
+          const anyThreat = this.getAlivePlayers().some((p) => p.id !== bot.id && p.coins >= 3);
+          const keepPriority = {
+            ambassador: 1,
+            assassin: 2,
+            contessa: anyThreat ? 4 : 2,
+            captain: 3,
+            duke: 5,
+          };
+          const candidates = [];
+          bot.influences.forEach((inf, idx) => {
+            if (!inf.revealed) {
+              candidates.push({ idx, score: keepPriority[inf.role] || 1 });
+            }
+          });
+          if (candidates.length > 0) {
+            candidates.sort((a, b) => a.score - b.score);
+            this.chooseInfluenceToLose(bot.id, candidates[0].idx);
             return { type: 'bot_loss', botId: bot.id };
           }
         }
@@ -1039,11 +1346,17 @@
             }
           }
 
-          // Consider challenging if action not yet proven and bot holds 2 copies of the claimed role, or random suspicion
+          // Consider challenging if action not yet proven: ALWAYS challenge if mathematically proven bluff (my hand + revealed == 3)
           const claimed = this.pendingAction.claimedRole;
           if (claimed && !this.pendingAction.challengeResolved) {
             const myCopies = myRoles.filter((r) => r === claimed).length;
-            if (myCopies >= 2 || (myCopies === 1 && Math.random() < 0.18) || Math.random() < 0.08) {
+            const knownCopies = myCopies + this.getRevealedRoleCount(claimed);
+            if (
+              knownCopies >= 3 ||
+              myCopies >= 2 ||
+              (myCopies === 1 && Math.random() < 0.18) ||
+              Math.random() < 0.08
+            ) {
               this.declareChallenge(bot.id);
               return { type: 'bot_challenge', botId: bot.id };
             }
@@ -1065,8 +1378,13 @@
           const myRoles = bot.influences.filter((i) => !i.revealed).map((i) => i.role);
           const claimed = this.pendingBlock.claimedRole;
           const myCopies = myRoles.filter((r) => r === claimed).length;
+          const knownCopies = myCopies + this.getRevealedRoleCount(claimed);
 
-          if (myCopies >= 2 || (id === this.pendingAction.actorId && Math.random() < 0.18)) {
+          if (
+            knownCopies >= 3 ||
+            myCopies >= 2 ||
+            (id === this.pendingAction.actorId && Math.random() < 0.18)
+          ) {
             this.declareChallenge(bot.id);
             return { type: 'bot_challenge_block', botId: bot.id };
           }
@@ -1091,6 +1409,13 @@
         turnIndex: this.turnIndex,
         turnNumber: this.turnNumber,
         deckCount: this.deck.length,
+        settings: { ...this.settings },
+        phaseRemainingMs: this.phaseDeadline ? Math.max(0, this.phaseDeadline - Date.now()) : null,
+        phaseDurationMs:
+          this.settings && this.settings.turnTimerSec > 0 ? this.settings.turnTimerSec * 1000 : null,
+        stats: { ...this.stats },
+        revealedCounts: this.getRevealedCountsMap(),
+        recentEvents: this.recentEvents.slice(-24),
         pendingAction: this.pendingAction,
         pendingBlock: this.pendingBlock,
         pendingLoss: this.pendingLoss,
