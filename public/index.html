@@ -28,18 +28,18 @@
   <link rel="stylesheet" href="css/tokens.css?v=20261228i" />
   <link rel="stylesheet" href="css/base.css?v=20261228i" />
   <link rel="stylesheet" href="css/lobby.css?v=20261228i" />
-  <link rel="stylesheet" href="css/table.css?v=20261228i" />
+  <link rel="stylesheet" href="css/table.css?v=20261228k" />
   <link rel="stylesheet" href="css/stage.css?v=20261228i" />
   <link rel="stylesheet" href="css/modals.css?v=20261228i" />
   <link rel="stylesheet" href="css/fx-duel.css?v=20261228i" />
-  <link rel="stylesheet" href="css/themes.css?v=20261228j" />
-  <link rel="stylesheet" href="css/mobile.css?v=20261228j" />
+  <link rel="stylesheet" href="css/themes.css?v=20261228k" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261228l" />
   <!-- MQTT-over-WSS for Reliable Serverless Multiplayer (with unpkg fallback) -->
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" defer onerror="(function(){var s=document.createElement('script');s.src='https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';s.defer=true;document.head.appendChild(s);})();"></script>
   <!-- PeerJS Backup P2P Transport -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <!-- Main Application Entry (Native ES Modules) -->
-  <script type="module" src="js/main.js?v=20261228i"></script>
+  <script type="module" src="js/main.js?v=20261228k"></script>
 </head>
 <body dir="rtl">
   <div class="starfield"></div>
@@ -378,13 +378,15 @@
               <strong id="my-player-tag">You</strong>
             </div>
 
-            <div class="my-coins-pill">
-              <span>🪙</span>
-              <strong id="my-coins-count">2</strong>
-              <span data-i18n="coins_word">عملات</span>
-            </div>
+            <div class="my-meta-row">
+              <div class="my-coins-pill">
+                <span>🪙</span>
+                <strong id="my-coins-count">2</strong>
+                <span data-i18n="coins_word">عملات</span>
+              </div>
 
-            <span class="faction-pill" id="my-faction-pill" style="display: none;"></span>
+              <span class="faction-pill" id="my-faction-pill" style="display: none;"></span>
+            </div>
 
             <div class="hand-hint-text" data-i18n="click_card_hint">
               💡 اضغط على أي بطاقة لعرض تفاصيلها وقدراتها

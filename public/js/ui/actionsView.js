@@ -148,6 +148,8 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
     }
 
     grid.style.display = 'block';
+    delete grid.dataset.actionCount;
+    delete grid.dataset.reformation;
     grid.innerHTML = `
       <div class="target-picker-wrap">
         <div class="target-picker-title">
@@ -359,6 +361,9 @@ export function renderActionButtons(state, me, isMyTurn, actions = {}) {
           : 'You have 10+ coins — you must launch a Coup!'
       }</div>`
     : '';
+
+  grid.dataset.actionCount = String(actionItems.length);
+  grid.dataset.reformation = state.settings?.reformation ? '1' : '0';
 
   grid.innerHTML =
     mustCoupBanner +

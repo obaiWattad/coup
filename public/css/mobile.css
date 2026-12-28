@@ -23,6 +23,8 @@
   body.in-game .top-navbar {
     position: relative;
     flex-shrink: 0;
+    min-height: 44px;
+    padding: calc(0.28rem + env(safe-area-inset-top)) 0.65rem 0.28rem;
   }
 
   /* Hide footer during active game so the table stays clean & app-like */
@@ -65,9 +67,9 @@
 
   /* 1. Compact Status & Log Strip */
   .status-banner {
-    padding: 0.34rem 0.52rem;
+    padding: 0.28rem 0.48rem;
     border-radius: 11px;
-    gap: 0.28rem;
+    gap: 0.22rem;
     flex-shrink: 0;
   }
 
@@ -98,11 +100,30 @@
     min-height: 30px;
   }
 
-  /* 2. Compact Opponent Row (Hide duplicate self seat on mobile) */
+  /* 2. Clean, Uncrowded, Zero-Scroll Opponent Grid (Hide duplicate self seat on mobile) */
   .players-row-grid {
-    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
-    gap: 0.32rem;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.28rem;
     flex-shrink: 0;
+  }
+
+  .players-row-grid[data-opponents="1"] {
+    grid-template-columns: minmax(0, 240px);
+    justify-content: center;
+  }
+
+  .players-row-grid[data-opponents="2"],
+  .players-row-grid[data-opponents="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.32rem;
+  }
+
+  .players-row-grid[data-opponents="3"],
+  .players-row-grid[data-opponents="5"],
+  .players-row-grid[data-opponents="6"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.28rem;
   }
 
   .player-seat-card.is-me-seat {
@@ -110,27 +131,43 @@
   }
 
   .player-seat-card {
-    padding: 0.3rem 0.38rem;
-    border-radius: 11px;
-    gap: 0.22rem;
+    padding: 0.28rem 0.36rem;
+    border-radius: 10px;
+    gap: 0.2rem;
     border-width: 1.5px;
+    border-top-width: 3px !important;
+    min-width: 0;
+  }
+
+  /* Omit redundant indicators on mobile seats so names stay readable at a glance */
+  .player-seat-card .seat-color-bar,
+  .player-seat-card .bot-personality-pill {
+    display: none;
   }
 
   .seat-header {
-    gap: 0.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.2rem;
+    min-width: 0;
   }
 
   .seat-name-wrap {
-    font-size: 0.76rem;
-    gap: 0.28rem;
+    font-size: 0.74rem;
+    font-weight: 800;
+    gap: 0.2rem;
     min-width: 0;
-    flex: 1;
+    flex: 1 1 auto;
   }
 
-  .seat-name-wrap > span:nth-child(2) {
+  .seat-name-text {
+    display: block;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    unicode-bidi: plaintext;
   }
 
   .seat-color-bar {
@@ -140,9 +177,9 @@
   }
 
   .coin-badge {
-    font-size: 0.7rem;
-    padding: 0.1rem 0.38rem;
-    gap: 0.15rem;
+    font-size: 0.68rem;
+    padding: 0.08rem 0.34rem;
+    gap: 0.12rem;
     flex-shrink: 0;
   }
 
@@ -169,17 +206,22 @@
     padding: 0.08rem 0.28rem;
   }
 
-  /* 3. Scrollable Center Stage (Always keeps actions/reactions centered & reachable) */
+  /* 3. Zero-Scroll Center Stage (Scroll enabled ONLY on end-of-game podium) */
   .center-stage-area {
-    flex: 1;
+    flex: 1 1 0;
     min-height: 0;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 0.4rem;
-    padding: 0.15rem 0;
+    gap: 0.3rem;
+    padding: 0.05rem 0;
+  }
+
+  .center-stage-area:has(.podium-card) {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    justify-content: flex-start;
   }
 
   .turn-actions-panel {
@@ -361,11 +403,24 @@
   .my-hand-bar {
     flex-shrink: 0;
     flex-wrap: nowrap;
-    gap: 0.5rem;
-    padding: 0.38rem 0.5rem calc(0.38rem + env(safe-area-inset-bottom));
+    gap: 0.45rem;
+    padding: 0.32rem 0.48rem calc(0.32rem + env(safe-area-inset-bottom));
     border-radius: 15px;
     align-items: center;
     justify-content: space-between;
+  }
+
+  .my-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 0.28rem;
+    flex-wrap: nowrap;
+  }
+
+  .my-hand-bar .faction-pill {
+    font-size: 0.66rem;
+    padding: 0.1rem 0.42rem;
+    flex-shrink: 0;
   }
 
   .hand-hint-text {
@@ -488,8 +543,14 @@
     border-radius: 10px;
   }
 
-  .nav-btn [data-i18n] {
+  .nav-btn [data-i18n],
+  #btn-open-log [data-i18n] {
     display: none;
+  }
+
+  #btn-open-log {
+    min-width: 32px;
+    padding: 0.24rem 0.4rem;
   }
 
   .settings-menu {
@@ -1008,34 +1069,320 @@
 }
 
 /* ================= V3 REFORMATION (7-10 PLAYERS) & DAILY PUZZLE MOBILE ================= */
-@media (max-width: 640px) {
-  .players-row-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.28rem;
-  }
-
-  .players-row-grid:has(.player-seat-card:nth-child(7)) {
+@media (max-width: 768px) {
+  .players-row-grid[data-opponents="7"],
+  .players-row-grid[data-opponents="8"],
+  .players-row-grid[data-opponents="9"],
+  .players-row-grid[data-opponents="10"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.22rem;
-    max-height: 31dvh;
-    overflow-y: auto;
-    padding-bottom: 2px;
   }
 
-  .players-row-grid:has(.player-seat-card:nth-child(7)) .player-seat-card {
-    padding: 0.22rem 0.28rem;
+  .players-row-grid[data-opponents="7"] .player-seat-card,
+  .players-row-grid[data-opponents="8"] .player-seat-card,
+  .players-row-grid[data-opponents="9"] .player-seat-card,
+  .players-row-grid[data-opponents="10"] .player-seat-card {
+    padding: 0.2rem 0.28rem;
+    gap: 0.14rem;
+    border-radius: 9px;
+  }
+
+  .players-row-grid[data-opponents="7"] .seat-name-wrap,
+  .players-row-grid[data-opponents="8"] .seat-name-wrap,
+  .players-row-grid[data-opponents="9"] .seat-name-wrap,
+  .players-row-grid[data-opponents="10"] .seat-name-wrap {
+    font-size: 0.68rem;
+  }
+
+  .players-row-grid[data-opponents="7"] .coin-badge,
+  .players-row-grid[data-opponents="8"] .coin-badge,
+  .players-row-grid[data-opponents="9"] .coin-badge,
+  .players-row-grid[data-opponents="10"] .coin-badge {
+    font-size: 0.62rem;
+    padding: 0.05rem 0.26rem;
+  }
+
+  .players-row-grid[data-opponents="7"] .seat-mini-cards,
+  .players-row-grid[data-opponents="8"] .seat-mini-cards,
+  .players-row-grid[data-opponents="9"] .seat-mini-cards,
+  .players-row-grid[data-opponents="10"] .seat-mini-cards {
+    gap: 0.2rem;
+  }
+
+  .players-row-grid[data-opponents="7"] .coup-card.mini,
+  .players-row-grid[data-opponents="8"] .coup-card.mini,
+  .players-row-grid[data-opponents="9"] .coup-card.mini,
+  .players-row-grid[data-opponents="10"] .coup-card.mini {
+    aspect-ratio: auto;
+    height: 22px;
+    max-height: 22px;
+    border-radius: 5px;
+    border-width: 1px;
+  }
+
+  .players-row-grid[data-opponents="7"] .coup-card.mini .coup-card-pill,
+  .players-row-grid[data-opponents="8"] .coup-card.mini .coup-card-pill,
+  .players-row-grid[data-opponents="9"] .coup-card.mini .coup-card-pill,
+  .players-row-grid[data-opponents="10"] .coup-card.mini .coup-card-pill {
+    font-size: 0.5rem;
+    padding: 0 2px;
+    line-height: 1.1;
+  }
+
+  .players-row-grid[data-opponents="7"] .seat-status-row,
+  .players-row-grid[data-opponents="8"] .seat-status-row,
+  .players-row-grid[data-opponents="9"] .seat-status-row,
+  .players-row-grid[data-opponents="10"] .seat-status-row {
+    min-height: 14px;
+    gap: 0.15rem;
+  }
+
+  .players-row-grid[data-opponents="7"] .seat-status-chip,
+  .players-row-grid[data-opponents="8"] .seat-status-chip,
+  .players-row-grid[data-opponents="9"] .seat-status-chip,
+  .players-row-grid[data-opponents="10"] .seat-status-chip {
+    font-size: 0.54rem;
+    padding: 0.03rem 0.24rem;
+  }
+
+  .players-row-grid[data-opponents="7"] .seat-faction-chip,
+  .players-row-grid[data-opponents="8"] .seat-faction-chip,
+  .players-row-grid[data-opponents="9"] .seat-faction-chip,
+  .players-row-grid[data-opponents="10"] .seat-faction-chip {
+    font-size: 0.56rem;
+    padding: 0.03rem 0.24rem;
+  }
+
+  .players-row-grid[data-opponents="7"] .seat-faction-label,
+  .players-row-grid[data-opponents="8"] .seat-faction-label,
+  .players-row-grid[data-opponents="9"] .seat-faction-label,
+  .players-row-grid[data-opponents="10"] .seat-faction-label {
+    display: none;
+  }
+
+  /* Compact 3-col actions grid for 10-11 actions (Reformation enabled) — zero scroll even on iPhone SE */
+  #actions-buttons-grid[data-action-count="10"],
+  #actions-buttons-grid[data-action-count="11"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.24rem;
+  }
+
+  #actions-buttons-grid[data-action-count="10"] .action-btn,
+  #actions-buttons-grid[data-action-count="11"] .action-btn {
+    min-height: 38px;
+    padding: 0.24rem 0.22rem;
+    grid-column: auto;
+  }
+
+  #actions-buttons-grid[data-action-count="10"] .action-btn.in-hand-action,
+  #actions-buttons-grid[data-action-count="11"] .action-btn.in-hand-action {
+    padding-top: 0.72rem;
+    padding-bottom: 0.16rem;
+  }
+
+  #actions-buttons-grid[data-action-count="10"] .action-btn.in-hand-action .in-hand-pill,
+  #actions-buttons-grid[data-action-count="11"] .action-btn.in-hand-action .in-hand-pill {
+    top: 1px;
+    inset-inline-end: 3px;
+    font-size: 0.48rem;
+    line-height: 1.1;
+    padding: 0 3px;
+  }
+
+  #actions-buttons-grid[data-action-count="10"] .action-role-thumb,
+  #actions-buttons-grid[data-action-count="11"] .action-role-thumb {
+    display: none;
+  }
+
+  #actions-buttons-grid[data-action-count="10"] .action-btn-name,
+  #actions-buttons-grid[data-action-count="11"] .action-btn-name {
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  #actions-buttons-grid[data-action-count="10"] .action-btn-badge,
+  #actions-buttons-grid[data-action-count="11"] .action-btn-badge {
+    font-size: 0.56rem;
+  }
+
+  /* Keep center duel/reaction card compact on 7+ opponent tables */
+  .clean-table-container:has(.players-row-grid[data-opponents="7"]) .arena-active-card,
+  .clean-table-container:has(.players-row-grid[data-opponents="8"]) .arena-active-card,
+  .clean-table-container:has(.players-row-grid[data-opponents="9"]) .arena-active-card,
+  .clean-table-container:has(.players-row-grid[data-opponents="10"]) .arena-active-card {
+    width: 96px;
+    height: 134px;
+    border-radius: 11px;
+  }
+
+  .clean-table-container:has(.players-row-grid[data-opponents="7"]) .arena-emblem-card,
+  .clean-table-container:has(.players-row-grid[data-opponents="8"]) .arena-emblem-card,
+  .clean-table-container:has(.players-row-grid[data-opponents="9"]) .arena-emblem-card,
+  .clean-table-container:has(.players-row-grid[data-opponents="10"]) .arena-emblem-card {
+    width: 90px;
+    height: 122px;
+  }
+}
+
+/* Short-phone stress rule (iPhone SE 375x667): 8-10p Reformation fits 100% with ZERO scroll or clipping */
+@media (max-height: 700px) and (max-width: 768px) {
+  body.in-game .top-navbar {
+    min-height: 38px;
+    padding: calc(0.18rem + env(safe-area-inset-top)) 0.55rem 0.18rem;
+  }
+
+  body.in-game .app-container {
+    padding: 0.18rem 0.35rem;
+  }
+
+  .clean-table-container {
     gap: 0.18rem;
   }
 
-  .players-row-grid:has(.player-seat-card:nth-child(7)) .seat-mini-cards .coup-card.mini {
-    height: 34px;
+  .status-banner {
+    padding: 0.18rem 0.4rem;
+    gap: 0.14rem;
   }
 
-  .player-seat-card {
-    padding: 0.26rem 0.34rem;
-    min-width: 0;
+  .turn-headline {
+    font-size: 0.74rem;
   }
 
+  .latest-log-ticker {
+    padding: 0.12rem 0.38rem;
+    font-size: 0.66rem;
+  }
+
+  #btn-card-tracker,
+  #btn-open-log {
+    min-height: 24px;
+    padding: 0.14rem 0.36rem;
+    font-size: 0.68rem;
+  }
+
+  .players-row-grid[data-opponents="7"],
+  .players-row-grid[data-opponents="8"],
+  .players-row-grid[data-opponents="9"],
+  .players-row-grid[data-opponents="10"] {
+    gap: 0.18rem;
+  }
+
+  .players-row-grid[data-opponents="7"] .player-seat-card,
+  .players-row-grid[data-opponents="8"] .player-seat-card,
+  .players-row-grid[data-opponents="9"] .player-seat-card,
+  .players-row-grid[data-opponents="10"] .player-seat-card {
+    padding: 0.14rem 0.22rem;
+    gap: 0.08rem;
+    border-top-width: 2.5px !important;
+    border-radius: 7px;
+  }
+
+  .players-row-grid[data-opponents="7"] .seat-name-wrap,
+  .players-row-grid[data-opponents="8"] .seat-name-wrap,
+  .players-row-grid[data-opponents="9"] .seat-name-wrap,
+  .players-row-grid[data-opponents="10"] .seat-name-wrap {
+    font-size: 0.63rem;
+    line-height: 1.1;
+  }
+
+  .players-row-grid[data-opponents="7"] .coin-badge,
+  .players-row-grid[data-opponents="8"] .coin-badge,
+  .players-row-grid[data-opponents="9"] .coin-badge,
+  .players-row-grid[data-opponents="10"] .coin-badge {
+    font-size: 0.56rem;
+    line-height: 1.1;
+    padding: 0.03rem 0.22rem;
+  }
+
+  .players-row-grid[data-opponents="7"] .coup-card.mini,
+  .players-row-grid[data-opponents="8"] .coup-card.mini,
+  .players-row-grid[data-opponents="9"] .coup-card.mini,
+  .players-row-grid[data-opponents="10"] .coup-card.mini {
+    height: 14px;
+    max-height: 14px;
+    border-radius: 4px;
+  }
+
+  .players-row-grid[data-opponents="7"] .coup-card.mini .coup-card-pill,
+  .players-row-grid[data-opponents="8"] .coup-card.mini .coup-card-pill,
+  .players-row-grid[data-opponents="9"] .coup-card.mini .coup-card-pill,
+  .players-row-grid[data-opponents="10"] .coup-card.mini .coup-card-pill {
+    font-size: 0.44rem;
+    line-height: 1;
+  }
+
+  .players-row-grid[data-opponents="7"] .seat-status-row,
+  .players-row-grid[data-opponents="8"] .seat-status-row,
+  .players-row-grid[data-opponents="9"] .seat-status-row,
+  .players-row-grid[data-opponents="10"] .seat-status-row {
+    min-height: 12px;
+  }
+
+  .players-row-grid[data-opponents="7"] .seat-status-chip,
+  .players-row-grid[data-opponents="8"] .seat-status-chip,
+  .players-row-grid[data-opponents="9"] .seat-status-chip,
+  .players-row-grid[data-opponents="10"] .seat-status-chip,
+  .players-row-grid[data-opponents="7"] .seat-faction-chip,
+  .players-row-grid[data-opponents="8"] .seat-faction-chip,
+  .players-row-grid[data-opponents="9"] .seat-faction-chip,
+  .players-row-grid[data-opponents="10"] .seat-faction-chip {
+    font-size: 0.48rem;
+    line-height: 1.05;
+    padding: 1px 4px;
+  }
+
+  .turn-actions-panel:has([data-action-count="10"]),
+  .turn-actions-panel:has([data-action-count="11"]) {
+    padding: 0.24rem 0.34rem;
+    border-radius: 10px;
+  }
+
+  .turn-actions-panel:has([data-action-count="10"]) .turn-actions-header,
+  .turn-actions-panel:has([data-action-count="11"]) .turn-actions-header {
+    font-size: 0.68rem;
+    margin-bottom: 0.16rem;
+  }
+
+  #actions-buttons-grid[data-action-count="10"],
+  #actions-buttons-grid[data-action-count="11"] {
+    gap: 0.18rem;
+  }
+
+  #actions-buttons-grid[data-action-count="10"] .action-btn,
+  #actions-buttons-grid[data-action-count="11"] .action-btn {
+    min-height: 32px;
+    padding: 0.14rem 0.16rem;
+    border-radius: 7px;
+  }
+
+  #actions-buttons-grid[data-action-count="10"] .action-btn.in-hand-action,
+  #actions-buttons-grid[data-action-count="11"] .action-btn.in-hand-action {
+    padding-top: 0.56rem;
+    padding-bottom: 0.1rem;
+  }
+
+  #actions-buttons-grid[data-action-count="10"] .action-btn-name,
+  #actions-buttons-grid[data-action-count="11"] .action-btn-name {
+    font-size: 0.61rem;
+    line-height: 1.05;
+  }
+
+  #actions-buttons-grid[data-action-count="10"] .action-btn-badge,
+  #actions-buttons-grid[data-action-count="11"] .action-btn-badge {
+    font-size: 0.49rem;
+    line-height: 1.05;
+  }
+
+  .my-hand-bar {
+    padding: 0.22rem 0.38rem calc(0.22rem + env(safe-area-inset-bottom));
+  }
+
+  .my-cards-row .coup-card.large {
+    width: 50px;
+  }
+}
+
+@media (max-width: 640px) {
   .seat-faction-chip {
     font-size: 0.58rem;
     padding: 0.06rem 0.34rem;

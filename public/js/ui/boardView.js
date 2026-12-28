@@ -314,6 +314,11 @@ export function renderGameBoard(state, actions = {}) {
   const seatsGrid = el('players-seats-grid');
   if (seatsGrid) {
     const isHostViewer = state.hostId === myPlayerId;
+    const opponentCount = state.isSpectator
+      ? state.players.length
+      : state.players.filter((p) => p.id !== myPlayerId).length;
+    seatsGrid.dataset.opponents = String(opponentCount);
+    seatsGrid.dataset.reformation = state.settings?.reformation ? '1' : '0';
     seatsGrid.innerHTML = state.players
       .map((p, idx) => {
         const isTurn = idx === state.turnIndex && state.state !== 'GAME_OVER';
@@ -410,8 +415,9 @@ export function renderGameBoard(state, actions = {}) {
           ? `<span class="bot-personality-pill" style="--pers-color:${pers.color};">${pers.icon}</span>`
           : '';
         const factionMeta = p.faction && FACTIONS[p.faction] ? FACTIONS[p.faction] : null;
+        const factionShortAr = p.faction === 'loyalist' ? 'موالٍ' : 'إصلاحي';
         const factionChip = factionMeta
-          ? `<span class="seat-faction-chip faction-${p.faction}">${factionMeta.icon} ${lang === 'ar' ? factionMeta.ar : factionMeta.en}</span>`
+          ? `<span class="seat-faction-chip faction-${p.faction}" title="${escapeHtml(lang === 'ar' ? factionMeta.ar : factionMeta.en)}"><span>${factionMeta.icon}</span><span class="seat-faction-label">${lang === 'ar' ? factionShortAr : factionMeta.en}</span></span>`
           : '';
 
         return `
@@ -422,7 +428,7 @@ export function renderGameBoard(state, actions = {}) {
             <div class="seat-header">
               <div class="seat-name-wrap">
                 <span class="seat-color-bar" style="background: ${p.color};"></span>
-                <span>${escapeHtml(p.name)}</span>
+                <span class="seat-name-text" dir="auto">${escapeHtml(p.name)}</span>
                 ${persTag}
                 ${isMe ? `<span style="font-size: 0.7rem; color: #38bdf8;">(${lang === 'ar' ? 'أنت' : 'You'})</span>` : ''}
               </div>
@@ -526,9 +532,10 @@ export function renderGameBoard(state, actions = {}) {
     if (myFactionPill) {
       if (me.faction && FACTIONS[me.faction]) {
         const fMeta = FACTIONS[me.faction];
+        const myFactionShortAr = me.faction === 'loyalist' ? 'موالٍ' : 'إصلاحي';
         myFactionPill.style.display = 'inline-flex';
         myFactionPill.className = `faction-pill faction-${me.faction}`;
-        myFactionPill.textContent = `${fMeta.icon} ${lang === 'ar' ? fMeta.ar : fMeta.en}`;
+        myFactionPill.textContent = `${fMeta.icon} ${lang === 'ar' ? myFactionShortAr : fMeta.en}`;
       } else {
         myFactionPill.style.display = 'none';
       }
